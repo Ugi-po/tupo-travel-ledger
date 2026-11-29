@@ -134,6 +134,27 @@
     return CURRENCIES.find((c) => c.code === code) || { code: code || 'KRW', symbol: code || '', decimals: 2, name: code || '' };
   }
 
+  /** 국가명으로 여행 기본 통화를 짐작한다 (입력 기본값용) */
+  function guessCurrency(country) {
+    const c = String(country || '');
+    if (/일본|Japan|도쿄|오사카|삿포로|홋카이도|교토|후쿠오카/i.test(c)) return 'JPY';
+    if (/미국|United States|USA/i.test(c)) return 'USD';
+    if (/대만|Taiwan/i.test(c)) return 'TWD';
+    if (/태국|Thailand/i.test(c)) return 'THB';
+    if (/베트남|Vietnam/i.test(c)) return 'VND';
+    if (/영국|United Kingdom|England/i.test(c)) return 'GBP';
+    if (/중국|China/i.test(c)) return 'CNY';
+    if (/호주|Australia/i.test(c)) return 'AUD';
+    if (/유럽|프랑스|독일|이탈리아|스페인|France|Germany|Italy|Spain/i.test(c)) return 'EUR';
+    if (/한국|대한민국|Korea/i.test(c)) return 'KRW';
+    return 'JPY';
+  }
+
+  /** 기준 환율 입력 단위 — 100단위로 표시하는 통화(엔)와 1단위 통화 구분 */
+  function fxUnitOf(code) {
+    return code === 'JPY' ? 100 : 1;
+  }
+
   function groupThousands(str) {
     const parts = String(str).split('.');
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -261,7 +282,7 @@
     CURRENCIES, PAYERS, TRIP_PAYERS, PAYER_KEYS, WEEK, CAT_STYLE,
     catStyle, pad2, toISODate, todayISO, nowHHmm, nowISO, parseISODate,
     fmtDateShort, fmtDateLong, fmtDayLong, weekdayOf, fmtDateTime, daysInclusive, addDays,
-    currencyInfo, fmtNumber, fmtLocal, fmtKrw, fmtKrwPlain, groupThousands,
+    currencyInfo, guessCurrency, fxUnitOf, fmtNumber, fmtLocal, fmtKrw, fmtKrwPlain, groupThousands,
     uid, esc, num, round2, debounce, clone, downloadBlob, safeFileName,
     readFileAsArrayBuffer, readFileAsText, normalizeHeader, sum, monthDay
   };

@@ -386,6 +386,8 @@ html[data-theme="dark"] .hero {
 .hero .hero-total { font-size: 34px; font-weight: 800; letter-spacing: -1.3px; margin-top: 3px; font-variant-numeric: tabular-nums; }
 .hero .hero-total small { font-size: 14px; font-weight: 650; opacity: .6; margin-left: 4px; letter-spacing: 0; }
 .hero .hero-sub { font-size: 12px; color: rgba(28, 29, 31, .6); margin-top: 6px; }
+.hero .hero-est { font-size: 12px; font-weight: 650; color: rgba(28, 29, 31, .56); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.hero .hero-fx { font-size: 11.5px; color: rgba(28, 29, 31, .5); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .hero .hero-actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
 .hero .hero-actions .btn { flex: 1 1 0; min-width: 0; }
 .hero .hero-actions .btn.white {
@@ -403,6 +405,8 @@ html[data-theme="dark"] .hero {
 html[data-theme="dark"] .hero .hero-meta { color: rgba(246, 240, 225, .74); }
 html[data-theme="dark"] .hero .hero-total-label { color: rgba(246, 240, 225, .68); }
 html[data-theme="dark"] .hero .hero-sub { color: rgba(246, 240, 225, .6); }
+html[data-theme="dark"] .hero .hero-est { color: rgba(246, 240, 225, .64); }
+html[data-theme="dark"] .hero .hero-fx { color: rgba(246, 240, 225, .5); }
 html[data-theme="dark"] .hero .hero-actions .btn.white {
   background: #F6F0E1;
   border-color: #F6F0E1;
@@ -576,6 +580,7 @@ html[data-theme="dark"] .cat-ico { background: var(--tint-d, #262C28); color: va
 .exp-right { text-align: right; flex: none; max-width: 45%; }
 .exp-krw { font-size: 15.5px; font-weight: 760; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
 .exp-krw.unconf { color: var(--pre); font-size: 12px; font-weight: 650; }
+.exp-est { font-size: 11px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .exp-local { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
 .exp-item.deleted { opacity: .68; }
 
@@ -734,6 +739,26 @@ html[data-theme="dark"] .cat-ico { background: var(--tint-d, #262C28); color: va
 .search-field { position: relative; }
 .search-field .si { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); }
 .search-field .input { padding-left: 40px; border-radius: 14px; }
+/* 지출 목록 키워드 검색 — 지우기 버튼 */
+.search-field.exp-search .si { left: 10px; width: 17px; height: 17px; }
+.search-field.exp-search .input { padding-left: 32px; padding-right: 10px; letter-spacing: -.2px; }
+.search-field.exp-search.has-clear .input { padding-right: 46px; }
+.search-field.exp-search .input::-webkit-search-cancel-button,
+.search-field.exp-search .input::-webkit-search-decoration {
+  -webkit-appearance: none; appearance: none; display: none;
+}
+.search-field .q-clear {
+  position: absolute; right: 26px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 18px; line-height: 1; font-weight: 500; color: var(--muted);
+  background: var(--surface-3); border: 1px solid var(--line-2);
+}
+.search-field .q-clear[hidden] { display: none; }
+/* 기준 환율 입력 줄 */
+.fx-line { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.fx-line .input { flex: 1 1 auto; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.fx-line .fx-eq, .fx-line .fx-krw { font-size: 13px; font-weight: 700; color: var(--ink-2); white-space: nowrap; flex: none; }
+.fx-line .fx-eq { font-variant-numeric: tabular-nums; }
 .toolbar { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .toolbar .select { flex: 1; padding-top: 10px; padding-bottom: 10px; font-size: 16px; }
 

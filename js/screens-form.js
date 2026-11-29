@@ -5,18 +5,7 @@
   let draft = null; // {travelId, expenseId, values}
 
   function guessCurrency(country) {
-    const c = String(country || '');
-    if (/일본|Japan|도쿄|오사카|삿포로/i.test(c)) return 'JPY';
-    if (/미국|United States|USA/i.test(c)) return 'USD';
-    if (/대만|Taiwan/i.test(c)) return 'TWD';
-    if (/태국|Thailand/i.test(c)) return 'THB';
-    if (/베트남|Vietnam/i.test(c)) return 'VND';
-    if (/영국|United Kingdom|England/i.test(c)) return 'GBP';
-    if (/중국|China/i.test(c)) return 'CNY';
-    if (/호주|Australia/i.test(c)) return 'AUD';
-    if (/유럽|프랑스|독일|이탈리아|스페인|France|Germany|Italy|Spain/i.test(c)) return 'EUR';
-    if (/한국|대한민국|Korea/i.test(c)) return 'KRW';
-    return 'JPY';
+    return U.guessCurrency(country);
   }
 
   function defaultDate() {
@@ -60,6 +49,8 @@
   UI.route('/travel/:id/new', function (p) {
     const t = Store.travel(p.id);
     if (!t) return null;
+    // 복제로 만든 임시값이 일반 등록 화면까지 따라오지 않게 정리한다.
+    if (draft && draft.dupSourceId) draft = null;
     return formScreen(t, null);
   });
 
@@ -73,8 +64,41 @@
     return formScreen(t, e);
   });
 
-  function formScreen(t, e) {
+  /** 기존 지출을 새 지출 초안으로 — 원화 확정 금액은 비우고 날짜·시간만 새 기준으로 */
+  function duplicateValues(t, e) {
+    const today = U.todayISO();
+    const inTrip = today >= t.startDate && today <= t.endDate;
+    return {
+      date: inTrip ? today : e.date,
+      time: '',
+      title: e.title,
+      place: e.place || '',
+      categoryId: e.categoryId || null,
+      currency: e.currency,
+      localAmount: e.localAmount === null || e.localAmount === undefined ? '' : String(e.localAmount),
+      krwAmount: '',
+      payer: e.payer,
+      paymentMethod: e.paymentMethod === 'cash' ? 'cash' : 'card',
+      cardId: e.cardId || null,
+      memo: e.memo || ''
+    };
+  }
+
+  UI.route('/travel/:id/dup/:expId', function (p) {
+    const t = Store.travel(p.id);
+    if (!t) return null;
+    const e = Store.expense(p.expId);
+    if (!e || e.travelId !== t.id) {
+      return { title: '지출 복제', html: '<div class="info-box danger">' + UI.icon('alert') + '<div>복제할 지출을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.</div></div>', backTo: '#/travel/' + t.id + '/expenses', tab: 'expenses' };
+    }
+    draft = { travelId: t.id, expenseId: null, values: duplicateValues(t, e), dupSourceId: e.id };
+    return formScreen(t, null, { duplicateOf: e });
+  });
+
+  function formScreen(t, e, opts) {
     const isEdit = !!e;
+    const dupOf = (opts && opts.duplicateOf) || null;
+    const isDup = !!dupOf;
     const cats = Store.categoriesOf(t.id);
     const freqCards = Store.frequentCards(t.id, 4);
     const cards = freqCards.concat(Store.sortedCards().filter((c) => !freqCards.some((f) => f.id === c.id)));
@@ -112,8 +136,11 @@
     const currencies = U.CURRENCIES.map((c) =>
       '<option value="' + c.code + '"' + (values.currency === c.code ? ' selected' : '') + '>' + c.code + ' · ' + c.name + ' (' + c.symbol + ')</option>').join('');
 
-    let html = '<form id="expense-form" autocomplete="off" novalidate>' +
-      '<div class="card pad">' +
+    let html = '<form id="expense-form" autocomplete="off" novalidate>';
+    if (isDup) {
+      html += '<div class="info-box" style="margin-bottom:12px"><span class="ii">' + UI.icon('restore') + '</span><div><b>‘' + U.esc(dupOf.title) + '’</b>에서 복제했습니다. 원화 확정 금액은 비워 두었으니 필요하면 입력하세요.</div></div>';
+    }
+    html += '<div class="card pad">' +
       '<div class="field-row">' +
       '<div><label class="form-label" for="ef-date">날짜 <span class="req">필수</span></label><input class="input" id="ef-date" type="date" value="' + U.esc(values.date) + '" required></div>' +
       '<div><label class="form-label" for="ef-time">시간 <span class="opt">선택</span></label>' +
@@ -156,7 +183,9 @@
       '<textarea class="textarea" id="ef-memo" maxlength="300" placeholder="예: 2인 기준, 팁 포함">' + U.esc(values.memo) + '</textarea></div>';
 
     if (isEdit) {
-      html += '<div class="form-section"><div class="section-head" style="margin-left:2px"><h2>수정 이력</h2><span class="sub">' + (e.editHistory ? e.editHistory.length : 0) + '회</span></div>' +
+      html += '<div class="form-section"><button type="button" class="btn ghost wide" id="ef-duplicate">' + UI.icon('plus-circle', 'i') + ' 복제해서 새로 쓰기</button>' +
+        '<div class="help" style="text-align:center">제목·장소·카테고리·금액·결제 정보를 그대로 채워 새 지출로 열어요.</div></div>' +
+        '<div class="form-section"><div class="section-head" style="margin-left:2px"><h2>수정 이력</h2><span class="sub">' + (e.editHistory ? e.editHistory.length : 0) + '회</span></div>' +
         '<div class="card pad">' + historyHtml(e) + '</div></div>' +
         '<div class="form-section"><button type="button" class="btn danger wide" id="ef-delete">' + UI.icon('trash', 'i') + ' 휴지통으로 이동</button>' +
         '<div class="help" style="text-align:center">삭제해도 휴지통에서 언제든 복구할 수 있습니다.</div></div>';
@@ -166,18 +195,18 @@
       '<button type="submit" class="btn primary save" id="ef-save">' + (isEdit ? '수정 저장' : '저장') + '</button></div></form>';
 
     return {
-      title: isEdit ? '지출 수정' : '지출 등록',
-      sub: t.name,
+      title: isDup ? '지출 복제' : isEdit ? '지출 수정' : '지출 등록',
+      sub: isDup ? '새 지출로 저장' : t.name,
       tab: 'add',
       hideTab: true,
-      backTo: isEdit ? '#/travel/' + t.id + '/expenses' : '#/travel/' + t.id,
+      backTo: isEdit || isDup ? '#/travel/' + t.id + '/expenses' : '#/travel/' + t.id,
       tight: false,
       html: html,
-      mount: function (el) { mountForm(el, t, e, isEdit); }
+      mount: function (el) { mountForm(el, t, e, isEdit, isDup); }
     };
   }
 
-  function mountForm(el, t, e, isEdit) {
+  function mountForm(el, t, e, isEdit, isDup) {
     const form = el.querySelector('#expense-form');
     const dateEl = el.querySelector('#ef-date');
     const timeEl = el.querySelector('#ef-time');
@@ -329,6 +358,8 @@
     };
 
     if (isEdit) {
+      const dupBtn = el.querySelector('#ef-duplicate');
+      if (dupBtn) dupBtn.onclick = () => { clearDraft(); UI.go('#/travel/' + t.id + '/dup/' + e.id); };
       el.querySelector('#ef-delete').onclick = async () => {
         const ok = await UI.confirm({
           title: '휴지통으로 이동할까요?',

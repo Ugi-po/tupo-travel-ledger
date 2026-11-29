@@ -56,12 +56,13 @@
         const s = Store.summary(feat.id);
         const st = Store.travelStatus(feat);
         const label = st === 'active' ? '여행 중' : st === 'upcoming' ? '곧 떠나요' : '최근 여행';
-        html += '<div class="hero" style="margin-bottom:18px">' +
+        html += '<div class="hero" style="margin-bottom:14px">' +
           '<div class="hero-top"><div class="hero-name">' + U.esc(feat.name) + '</div><span class="status-chip ' + st + '"><span class="dot"></span>' + label + '</span></div>' +
           '<div class="hero-meta">' + (feat.country ? U.esc(feat.country) + ' · ' : '') + U.fmtDateShort(feat.startDate) + ' – ' + U.fmtDateShort(feat.endDate) + ' · ' + s.tripDays + '일</div>' +
           '<div class="hero-total-label">총 지출</div>' +
           '<div class="hero-total">' + U.fmtKrw(s.totalKrw) + '</div>' +
           '<div class="hero-sub">사전 결제 포함 · 지출 ' + s.expenseCount + '건</div>' +
+          (s.estimatedCount ? '<div class="hero-est">예상 포함 약 ' + U.fmtKrw(s.estimatedTotalKrw) + ' (참고)</div>' : '') +
           '<div class="hero-actions"><a class="btn white" href="#/travel/' + feat.id + '">여행 열기</a><a class="btn primary" href="#/travel/' + feat.id + '/new">' + UI.icon('plus', 'i') + '지출 기록</a></div>' +
           '</div>';
       }
@@ -96,7 +97,7 @@
       '<a class="menu-tile" href="#/settings"><span class="mi">' + UI.icon('settings') + '</span><span class="mt">설정</span><span class="ms">테마 · 기본값</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.4 · 서버 없이 이 기기에만 저장됩니다</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.5 · 서버 없이 이 기기에만 저장됩니다</div>';
 
     return {
       title: '투포 여행 가계부',
@@ -117,6 +118,11 @@
     const today = U.todayISO();
     const start = t ? t.startDate : today;
     const end = t ? t.endDate : U.addDays(today, 3);
+    const fxCur = (t && t.fxCurrency) || U.guessCurrency(t ? t.country : '');
+    const fxUnit = U.fxUnitOf(fxCur);
+    const fxRate = t && t.fxRate ? String(t.fxRate) : '';
+    const fxOptions = U.CURRENCIES.map((c) =>
+      '<option value="' + c.code + '"' + (fxCur === c.code ? ' selected' : '') + '>' + c.code + ' · ' + U.esc(c.name) + '</option>').join('');
     return '<form id="travel-form" autocomplete="off">' +
       '<div class="card pad">' +
       '<div class="form-section"><label class="form-label" for="tf-name">여행명 <span class="req">필수</span></label>' +
@@ -127,11 +133,56 @@
       '<div class="field-row"><div><div class="help" style="margin:0 0 5px">시작일</div><input class="input" id="tf-start" type="date" value="' + U.esc(start) + '" required></div>' +
       '<div><div class="help" style="margin:0 0 5px">종료일</div><input class="input" id="tf-end" type="date" value="' + U.esc(end) + '" required></div></div>' +
       '<div class="help">여행 시작일 전에 쓴 지출은 지출 목록에서 <b>사전 준비</b>로 모입니다.</div></div>' +
+      '<div class="form-section"><label class="form-label" for="tf-fx-currency">기준 환율 <span class="opt">선택</span></label>' +
+      '<select class="select" id="tf-fx-currency" aria-label="기준 통화">' + fxOptions + '</select>' +
+      '<div class="fx-line">' +
+      '<span class="fx-eq" id="tf-fx-eq">' + fxUnit + ' ' + U.esc(fxCur) + ' =</span>' +
+      '<input class="input" id="tf-fx-rate" type="text" inputmode="decimal" placeholder="예: 950" value="' + U.esc(fxRate) + '" aria-label="기준 환율 원화 금액">' +
+      '<span class="fx-krw">원</span>' +
+      '</div>' +
+      '<div class="help">예: <b>100 JPY = 950원</b>. 원화 미확정 지출에만 <b>예상 약 ₩…</b> 참고로 표시하고, 확정 합계에는 더하지 않습니다.</div></div>' +
       '</div>' +
       (isNew ? '<div class="info-box mt16"><span class="ii">' + UI.icon('tag') + '</span><div>여행을 만들면 기본 카테고리 <b>13개</b>(식비·관광·교통·기념품·쇼핑·렌트카·주유·주차·톨비·현금·기타·비행기·숙박)가 자동으로 등록됩니다.</div></div>' : '') +
       '<div class="form-sticky"><button type="button" class="btn ghost" data-act="cancel">취소</button>' +
       '<button type="submit" class="btn primary save">' + (isNew ? '여행 만들기' : '저장') + '</button></div>' +
       '</form>';
+  }
+
+  /** 여행 폼 연결 — 통화를 바꾸면 단위 라벨을 다시 그리고 환율 입력은 비운다 */
+  function bindTravelForm(el) {
+    const fxCurEl = el.querySelector('#tf-fx-currency');
+    const fxRateEl = el.querySelector('#tf-fx-rate');
+    const fxEq = el.querySelector('#tf-fx-eq');
+    if (fxCurEl && fxEq) {
+      fxCurEl.addEventListener('change', () => {
+        fxEq.textContent = U.fxUnitOf(fxCurEl.value) + ' ' + fxCurEl.value + ' =';
+        if (fxRateEl) fxRateEl.value = '';
+      });
+    }
+    return function collect() {
+      const fxCurrency = fxCurEl ? fxCurEl.value : null;
+      const rateRaw = fxRateEl ? fxRateEl.value.trim() : '';
+      return {
+        name: el.querySelector('#tf-name').value.trim(),
+        country: el.querySelector('#tf-country').value.trim(),
+        startDate: el.querySelector('#tf-start').value,
+        endDate: el.querySelector('#tf-end').value,
+        fxCurrency: fxCurrency,
+        fxRate: rateRaw,
+        fxRateRaw: rateRaw,
+        fxUnit: fxCurrency ? U.fxUnitOf(fxCurrency) : null
+      };
+    };
+  }
+
+  /** 환율 입력 검증 — 빈 값은 null(사용 안 함), 숫자가 아니면 오류 문구 */
+  function fxFromForm(v) {
+    if (v.fxRateRaw === '' || v.fxRateRaw === null || v.fxRateRaw === undefined) {
+      return { fxRate: null, error: null };
+    }
+    const n = U.num(v.fxRateRaw);
+    if (n === null || n <= 0) return { fxRate: null, error: '기준 환율을 0보다 큰 숫자로 입력해 주세요.' };
+    return { fxRate: n, error: null };
   }
 
   UI.route('/travel/new', function () {
@@ -144,19 +195,22 @@
       html: travelFormHtml(null),
       mount: function (el) {
         const form = el.querySelector('#travel-form');
+        const collect = bindTravelForm(el);
         const cancel = el.querySelector('[data-act="cancel"]');
         if (cancel) cancel.onclick = () => UI.go('#/home');
         form.onsubmit = async (e) => {
           e.preventDefault();
-          const name = el.querySelector('#tf-name').value.trim();
-          const country = el.querySelector('#tf-country').value.trim();
-          const start = el.querySelector('#tf-start').value;
-          const end = el.querySelector('#tf-end').value;
-          if (!name) { UI.toast('여행명을 입력해 주세요.', 'err'); return; }
-          if (!start || !end) { UI.toast('여행 기간을 입력해 주세요.', 'err'); return; }
-          if (end < start) { UI.toast('종료일이 시작일보다 빠릅니다.', 'err'); return; }
+          const v = collect();
+          const fx = fxFromForm(v);
+          if (!v.name) { UI.toast('여행명을 입력해 주세요.', 'err'); return; }
+          if (!v.startDate || !v.endDate) { UI.toast('여행 기간을 입력해 주세요.', 'err'); return; }
+          if (v.endDate < v.startDate) { UI.toast('종료일이 시작일보다 빠릅니다.', 'err'); return; }
+          if (fx.error) { UI.toast(fx.error, 'err'); return; }
           try {
-            const t = await Store.createTravel({ name: name, country: country, startDate: start, endDate: end });
+            const t = await Store.createTravel({
+              name: v.name, country: v.country, startDate: v.startDate, endDate: v.endDate,
+              fxCurrency: fx.fxRate === null ? null : v.fxCurrency, fxRate: fx.fxRate, fxUnit: v.fxUnit
+            });
             UI.toast('여행을 만들었어요.', 'ok');
             UI.go('#/travel/' + t.id);
           } catch (err) { UI.toast(err.message, 'err'); }
@@ -177,18 +231,21 @@
       html: travelFormHtml(t),
       mount: function (el) {
         const form = el.querySelector('#travel-form');
+        const collect = bindTravelForm(el);
         el.querySelector('[data-act="cancel"]').onclick = () => UI.go('#/travel/' + t.id);
         form.onsubmit = async (e) => {
           e.preventDefault();
-          const name = el.querySelector('#tf-name').value.trim();
-          const country = el.querySelector('#tf-country').value.trim();
-          const start = el.querySelector('#tf-start').value;
-          const end = el.querySelector('#tf-end').value;
-          if (!name) { UI.toast('여행명을 입력해 주세요.', 'err'); return; }
-          if (!start || !end) { UI.toast('여행 기간을 입력해 주세요.', 'err'); return; }
-          if (end < start) { UI.toast('종료일이 시작일보다 빠릅니다.', 'err'); return; }
+          const v = collect();
+          const fx = fxFromForm(v);
+          if (!v.name) { UI.toast('여행명을 입력해 주세요.', 'err'); return; }
+          if (!v.startDate || !v.endDate) { UI.toast('여행 기간을 입력해 주세요.', 'err'); return; }
+          if (v.endDate < v.startDate) { UI.toast('종료일이 시작일보다 빠릅니다.', 'err'); return; }
+          if (fx.error) { UI.toast(fx.error, 'err'); return; }
           try {
-            await Store.updateTravel(t.id, { name: name, country: country, startDate: start, endDate: end });
+            await Store.updateTravel(t.id, {
+              name: v.name, country: v.country, startDate: v.startDate, endDate: v.endDate,
+              fxCurrency: fx.fxRate === null ? null : v.fxCurrency, fxRate: fx.fxRate, fxUnit: v.fxUnit
+            });
             UI.toast('저장했어요.', 'ok');
             UI.go('#/travel/' + t.id);
           } catch (err) { UI.toast(err.message, 'err'); }

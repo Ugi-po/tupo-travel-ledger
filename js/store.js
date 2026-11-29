@@ -99,8 +99,20 @@
     return 'active';
   }
 
+  /** 기준 환율 — fxUnit(예: 100) 단위 통화가 몇 원인지(fxRate). 입력이 없으면 null로 비운다. */
+  function normalizeFx(data) {
+    const currency = data && data.fxCurrency ? String(data.fxCurrency) : '';
+    const rate = data ? U.num(data.fxRate) : null;
+    const unit = data ? U.num(data.fxUnit) : null;
+    if (!currency || rate === null || !isFinite(rate) || rate <= 0) {
+      return { fxCurrency: null, fxRate: null, fxUnit: null };
+    }
+    return { fxCurrency: currency, fxRate: rate, fxUnit: unit && unit > 0 ? unit : 1 };
+  }
+
   async function createTravel(data) {
     const now = U.nowISO();
+    const fx = normalizeFx(data);
     const t = {
       id: U.uid('trv'),
       name: (data.name || '').trim() || '새 여행',
@@ -108,6 +120,9 @@
       startDate: data.startDate || U.todayISO(),
       endDate: data.endDate || data.startDate || U.todayISO(),
       archived: data.archived ? 1 : 0,
+      fxCurrency: fx.fxCurrency,
+      fxRate: fx.fxRate,
+      fxUnit: fx.fxUnit,
       createdAt: now,
       updatedAt: now
     };
@@ -132,6 +147,7 @@
     if (!t) throw new Error('여행을 찾을 수 없습니다.');
     const next = Object.assign({}, t, patch, { updatedAt: U.nowISO() });
     if (next.endDate < next.startDate) next.endDate = next.startDate;
+    Object.assign(next, normalizeFx(next));
     await DB.put('travels', next);
     await reload();
     touch();
@@ -303,6 +319,33 @@
     return groups.concat(days);
   }
   function expense(id) { return state.expenses.find((e) => e.id === id) || null; }
+
+  /* ---------------- 기준 환율 · 예상 원화(참고용) ---------------- */
+  /** 여행에 저장된 기준 환율 — { currency, unit, krw(단위 금액), perUnit(1단위당 원) } */
+  function fxOf(travelId) {
+    const t = travel(travelId);
+    if (!t || !t.fxCurrency) return null;
+    const unit = Number(t.fxUnit) > 0 ? Number(t.fxUnit) : 0;
+    const krw = Number(t.fxRate);
+    if (!unit || !isFinite(krw) || krw <= 0) return null;
+    return { currency: t.fxCurrency, unit: unit, krw: krw, perUnit: krw / unit };
+  }
+
+  /**
+   * 미확정 지출의 예상 원화 — 참고 표시 전용.
+   * krwConfirmed 합계에는 절대 쓰지 않는다(saveExpense가 원화 입력 시에만 확정).
+   */
+  function estimatedKrw(e) {
+    if (!e || e.krwConfirmed) return null;
+    const fx = fxOf(e.travelId);
+    if (!fx) return null;
+    const cur = e.currency || 'KRW';
+    if (cur !== fx.currency || cur === 'KRW') return null;
+    if (e.localAmount === null || e.localAmount === undefined || e.localAmount === '') return null;
+    const local = Number(e.localAmount);
+    if (!isFinite(local)) return null;
+    return Math.round(local * fx.perUnit);
+  }
 
   const EDIT_FIELDS = ['date', 'time', 'title', 'place', 'categoryId', 'categoryName', 'currency', 'localAmount', 'krwAmount', 'krwConfirmed', 'payer', 'paymentMethod', 'cardId', 'memo'];
   const FIELD_LABELS = {
@@ -509,9 +552,19 @@
     const preKrw = pre.reduce((a, e) => a + krwOf(e), 0);
     const days = t ? U.daysInclusive(t.startDate, t.endDate) : 1;
     const unconfirmed = active.filter((e) => !e.krwConfirmed);
+    let estimatedTotal = 0;
+    let estimatedCount = 0;
+    active.forEach((e) => {
+      const v = estimatedKrw(e);
+      if (v !== null) { estimatedTotal += v; estimatedCount++; }
+    });
 
     return {
       travel: t,
+      fx: fxOf(travelId),
+      estimatedKrw: estimatedTotal,
+      estimatedCount: estimatedCount,
+      estimatedTotalKrw: tripKrw + preKrw + estimatedTotal,
       totalKrw: tripKrw + preKrw,
       tripKrw: tripKrw,
       preKrw: preKrw,
@@ -625,6 +678,10 @@
     rows.push(['사전 준비(사전 결제)', { v: s.preKrw, s: 'num' }, { v: pctOf(s.preKrw), s: 'pct' }, s.preExpenseCount]);
     rows.push(['1일 평균 (여행 중 지출 ÷ ' + s.tripDays + '일)', { v: Math.round(s.dailyAvg), s: 'num' }]);
     rows.push([{ v: '원화 미확정', s: 'label' }, { v: s.unconfirmedCount + '건', s: 'muted' }, { v: '합계에서 제외', s: 'muted' }]);
+    if (s.estimatedCount) {
+      rows.push([{ v: '예상 참고', s: 'muted' }, { v: s.estimatedKrw, s: 'muted' },
+        { v: '기준 환율로 환산한 참고 금액 · 합계 미포함', s: 'muted' }]);
+    }
     rows.push([]);
 
     rows.push({ type: 'section', cells: ['결제 주체별'] });
@@ -913,6 +970,7 @@
     categoriesOf, category, addCategory, renameCategory, moveCategory, deleteCategory,
     card, sortedCards, addCard, updateCard, deleteCard,
     expensesOf, expense, saveExpense, deleteExpense, restoreExpense, purgeExpense, emptyTrash,
+    normalizeFx, fxOf, estimatedKrw,
     dayIndexOf, groupByDay,
     summary, globalStats, krwOf, frequentCategories, frequentCards,
     exportRows, summaryRows, exportSheets, templateRows, backupPayload, validateBackup, createBackup, autoBackup,

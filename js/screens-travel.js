@@ -3,7 +3,7 @@
   'use strict';
 
   /* 지출 목록 화면의 필터 상태(통계에서 카테고리로 이동할 때 사용) */
-  const listState = { travelId: null, filter: 'all', categoryId: null };
+  const listState = { travelId: null, filter: 'all', categoryId: null, q: '' };
   window.ExpenseListState = listState;
 
   function payerText(e) { return e.payer || '공동 비용'; }
@@ -16,9 +16,11 @@
     const detail = e.place || e.memo || '';
     if (detail) subParts.push('<span>' + U.esc(detail) + '</span>');
     subParts.push('<span>' + U.esc(payerText(e)) + '</span>');
+    const est = Store.estimatedKrw(e);
     const right = e.krwConfirmed
       ? '<div class="exp-krw">' + U.fmtKrw(e.krwAmount) + '</div>'
-      : '<div class="exp-krw unconf">원화 미확정</div>';
+      : '<div class="exp-krw unconf">원화 미확정</div>' +
+      (est === null ? '' : '<div class="exp-est">예상 약 ' + U.fmtKrw(est) + '</div>');
     const local = e.currency === 'KRW' ? '' : '<div class="exp-local">' + U.fmtLocal(e.localAmount, e.currency) + '</div>';
     const deletedTag = e.deleted ? '<span class="badge gray">삭제됨</span>' : '';
     const preTag = e.payer === '사전 결제' ? UI.payerPill(e.payer) : '';
@@ -77,6 +79,8 @@
       '<div class="hero-total-label">총 지출</div>' +
       '<div class="hero-total">' + U.fmtKrw(s.totalKrw) + '</div>' +
       '<div class="hero-sub">사전 결제 포함 · 지출 ' + s.expenseCount + '건</div>' +
+      (s.estimatedCount ? '<div class="hero-est">예상 포함 약 ' + U.fmtKrw(s.estimatedTotalKrw) + ' (참고)</div>' : '') +
+      (s.fx ? '<div class="hero-fx">기준 환율 ' + s.fx.unit + ' ' + U.esc(s.fx.currency) + ' = ' + U.fmtKrw(s.fx.krw) + '</div>' : '') +
       '<div class="hero-actions"><a class="btn white" href="#/travel/' + t.id + '/new">' + UI.icon('plus', 'i') + '지출 등록</a>' +
       '<a class="btn primary" href="#/travel/' + t.id + '/expenses">' + UI.icon('list', 'i') + '지출 목록</a></div>' +
       '</div>';
@@ -84,7 +88,8 @@
     if (s.unconfirmedCount) {
       html += '<a class="banner mt12" href="#/travel/' + t.id + '/unconfirmed" style="text-decoration:none;display:flex">' +
         '<span class="ii">' + UI.icon('alert') + '</span>' +
-        '<div class="bt"><div class="b1">원화 미확정 ' + s.unconfirmedCount + '건</div><div class="b2">원화 금액을 입력하면 자동으로 확정됩니다</div></div>' +
+        '<div class="bt"><div class="b1">원화 미확정 ' + s.unconfirmedCount + '건' + (s.estimatedCount ? ' · 예상 참고 ' + U.fmtKrw(s.estimatedKrw) : '') + '</div>' +
+        '<div class="b2">원화 금액을 입력하면 자동으로 확정됩니다</div></div>' +
         '<span class="badge amber">입력하기</span></a>';
     }
 
@@ -196,10 +201,16 @@
       listState.travelId = t.id;
       listState.filter = 'all';
       listState.categoryId = null;
+      listState.q = '';
     }
+    if (typeof listState.q !== 'string') listState.q = '';
 
     const base = Store.expensesOf(t.id);
     const cats = Store.categoriesOf(t.id);
+    const catNameOf = (e) => {
+      const c = e.categoryId ? Store.category(e.categoryId) : null;
+      return c ? c.name : (e.categoryName || '기타');
+    };
     const catOptions = ['<option value="">모든 카테고리</option>'].concat(
       cats.map((c) => '<option value="' + c.id + '"' + (listState.categoryId === c.id ? ' selected' : '') + '>' + U.esc(c.name) + '</option>')
     ).concat(
@@ -207,42 +218,84 @@
         .map((n) => '<option value="name:' + U.esc(n) + '"' + (listState.categoryId === 'name:' + n ? ' selected' : '') + '>' + U.esc(n) + ' (삭제됨)</option>')
     ).join('');
 
-    const byCat = base.filter((e) => {
+    function matchesCategory(e) {
       if (!listState.categoryId) return true;
       if (listState.categoryId.indexOf('name:') === 0) return (e.categoryName || '기타') === listState.categoryId.slice(5);
       return e.categoryId === listState.categoryId;
-    });
-    const groupsAll = Store.groupByDay(t.id, byCat);
-    const counts = {};
-    groupsAll.forEach((g) => { counts[g.key] = g.count; });
+    }
 
-    let shown = groupsAll;
-    if (listState.filter !== 'all') shown = groupsAll.filter((g) => g.key === listState.filter);
-    if (listState.filter !== 'all' && !groupsAll.some((g) => g.key === listState.filter)) listState.filter = 'all';
+    function matchesQuery(e) {
+      const q = (listState.q || '').trim().toLowerCase();
+      if (!q) return true;
+      const hay = [e.title, e.place, e.memo, catNameOf(e)].join(' ').toLowerCase();
+      return hay.indexOf(q) >= 0;
+    }
 
-    const chips = [{ key: 'all', label: '전체', n: byCat.length }].concat(
-      groupsAll.map((g) => ({ key: g.key, label: g.type === 'prep' ? '사전 준비' : g.dayIndex + '일차', n: g.count }))
-    );
+    function compute() {
+      const byCat = base.filter(matchesCategory);
+      const items = byCat.filter(matchesQuery);
+      const groupsAll = Store.groupByDay(t.id, items);
+      const total = items.reduce((a, e) => a + (e.krwConfirmed ? Number(e.krwAmount) || 0 : 0), 0);
+      const estimated = items.reduce((a, e) => {
+        const v = Store.estimatedKrw(e);
+        return a + (v === null ? 0 : v);
+      }, 0);
+      return { byCat: byCat, items: items, groupsAll: groupsAll, total: total, estimated: estimated };
+    }
 
-    const total = byCat.reduce((a, e) => a + (e.krwConfirmed ? Number(e.krwAmount) || 0 : 0), 0);
+    let cur = compute();
+    if (listState.filter !== 'all' && !cur.groupsAll.some((g) => g.key === listState.filter)) listState.filter = 'all';
+    const shown = listState.filter === 'all' ? cur.groupsAll : cur.groupsAll.filter((g) => g.key === listState.filter);
+
+    function chipsHtml(c) {
+      const chips = [{ key: 'all', label: '전체', n: c.items.length }].concat(
+        c.groupsAll.map((g) => ({ key: g.key, label: g.type === 'prep' ? '사전 준비' : g.dayIndex + '일차', n: g.count }))
+      );
+      return chips.map((ch) => '<button class="chip ' + (listState.filter === ch.key ? 'on' : '') + '" data-filter="' + ch.key + '">' + ch.label +
+        '<span class="cnt">' + ch.n + '</span></button>').join('');
+    }
+
+    function bodyHtml(c, shownGroups) {
+      const q = (listState.q || '').trim();
+      let out = '';
+      if (shownGroups.length) {
+        out += shownGroups.map((g) =>
+          '<div class="day-block" data-group="' + g.key + '">' + dayHead(g) +
+          '<div class="exp-list">' + g.items.map((e) => expenseItem(e)).join('') + '</div></div>').join('');
+      } else if (!c.items.length && base.length) {
+        out += '<div class="empty" style="padding:28px 8px"><div class="emoji">🔍</div><div class="et">' +
+          (q ? '‘' + U.esc(q) + '’ 검색 결과 없음' : '해당하는 지출이 없어요') + '</div><div class="es">' +
+          (q ? '다른 검색어로 찾아보거나 검색어를 지워 보세요.' : '다른 일차나 카테고리를 선택해 보세요.') + '</div>' +
+          (q ? '<div class="mt16"><button class="btn sm ghost" data-act="clear-q">검색어 지우기</button></div>' : '') + '</div>';
+      } else if (!c.items.length) {
+        out += '<div class="empty" style="padding:28px 8px"><div class="emoji">🧾</div><div class="et">지출이 없어요</div>' +
+          '<div class="es">여행 중 지출을 기록하면 일자별로 정리됩니다.</div>' +
+          '<div class="mt16"><a class="btn primary" href="#/travel/' + t.id + '/new">지출 등록</a></div></div>';
+      } else {
+        out += '<div class="empty" style="padding:28px 8px"><div class="emoji">🧾</div><div class="et">해당하는 지출이 없어요</div>' +
+          '<div class="es">다른 일차나 카테고리를 선택해 보세요.</div></div>';
+      }
+      if (c.items.length) {
+        const estTxt = c.estimated ? ' · 예상 참고 ' + U.fmtKrw(c.estimated) : '';
+        out += '<div class="list-total" id="exp-total">' + (q
+          ? '검색 ' + c.items.length + '건 · 합계(원화 확정) ' + U.fmtKrw(c.total) + estTxt
+          : '목록 합계(원화 확정) ' + U.fmtKrw(c.total) + ' · ' + c.items.length + '건' + estTxt) + '</div>';
+      }
+      return out;
+    }
 
     let html = '<div class="card" style="padding-bottom:6px">' +
       '<div class="list-head"><h2>일자별 지출</h2>' +
       '<select class="select select-sm" id="cat-filter" aria-label="카테고리 선택">' + catOptions + '</select></div>' +
-      '<div class="filter-bar"><div class="chips">' +
-      chips.map((c) => '<button class="chip ' + (listState.filter === c.key ? 'on' : '') + '" data-filter="' + c.key + '">' + c.label +
-        '<span class="cnt">' + c.n + '</span></button>').join('') +
-      '</div></div>' +
-      '<div style="padding:0 16px 12px">' +
-      (shown.length ? shown.map((g) =>
-        '<div class="day-block" data-group="' + g.key + '">' + dayHead(g) +
-        '<div class="exp-list">' + g.items.map((e) => expenseItem(e)).join('') + '</div></div>').join('')
-        : '<div class="empty" style="padding:28px 8px"><div class="emoji">🧾</div><div class="et">' +
-          (base.length ? '해당하는 지출이 없어요' : '지출이 없어요') + '</div><div class="es">' +
-          (base.length ? '다른 일차나 카테고리를 선택해 보세요.' : '여행 중 지출을 기록하면 일자별로 정리됩니다.') + '</div>' +
-          (base.length ? '' : '<div class="mt16"><a class="btn primary" href="#/travel/' + t.id + '/new">지출 등록</a></div>') + '</div>') +
-      (byCat.length ? '<div class="list-total">목록 합계(원화 확정) ' + U.fmtKrw(total) + ' · ' + byCat.length + '건</div>' : '') +
-      '</div></div>';
+      '<div class="search-field exp-search' + ((listState.q || '').trim() ? ' has-clear' : '') + '" style="padding:0 16px 10px">' +
+      '<span class="si">' + UI.icon('search') + '</span>' +
+      '<input class="input" id="exp-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="지출 검색" ' +
+      'placeholder="지출 내역·장소·카테고리·메모 검색" value="' + U.esc(listState.q || '') + '">' +
+      '<button type="button" class="q-clear" id="exp-q-clear" aria-label="검색어 지우기"' + ((listState.q || '').trim() ? '' : ' hidden') + '>×</button>' +
+      '</div>' +
+      '<div class="filter-bar"><div class="chips" id="exp-chips">' + chipsHtml(cur) + '</div></div>' +
+      '<div id="exp-body" style="padding:0 16px 12px">' + bodyHtml(cur, shown) + '</div>' +
+      '</div>';
 
     return {
       title: '지출 목록',
@@ -252,14 +305,45 @@
       html: html,
       actions: '<a class="icon-btn" href="#/travel/' + t.id + '/new" aria-label="지출 등록">' + UI.icon('plus') + '</a>',
       mount: function (el) {
-        el.querySelectorAll('[data-filter]').forEach((b) => {
-          b.onclick = () => { listState.filter = b.getAttribute('data-filter'); UI.render(); };
+        const qEl = el.querySelector('#exp-q');
+        const clearBtn = el.querySelector('#exp-q-clear');
+        const chipsEl = el.querySelector('#exp-chips');
+        const bodyEl = el.querySelector('#exp-body');
+
+        function refresh() {
+          let c = compute();
+          if (listState.filter !== 'all' && !c.groupsAll.some((g) => g.key === listState.filter)) listState.filter = 'all';
+          const groups = listState.filter === 'all' ? c.groupsAll : c.groupsAll.filter((g) => g.key === listState.filter);
+          chipsEl.innerHTML = chipsHtml(c);
+          bodyEl.innerHTML = bodyHtml(c, groups);
+          if (clearBtn) clearBtn.hidden = !(listState.q || '').trim();
+          const field = qEl ? qEl.closest('.search-field') : null;
+          if (field) field.classList.toggle('has-clear', !!(listState.q || '').trim());
+        }
+
+        function setQ(value) {
+          listState.q = value;
+          refresh();
+        }
+
+        if (qEl) {
+          qEl.addEventListener('input', () => setQ(qEl.value));
+          qEl.addEventListener('search', () => setQ(qEl.value));
+        }
+        if (clearBtn) clearBtn.onclick = () => { if (qEl) qEl.value = ''; setQ(''); if (qEl) qEl.focus(); };
+
+        // 칩·지출 행·빈 상태 버튼은 새로 그려지므로 위임으로 처리한다.
+        el.addEventListener('click', (ev) => {
+          const chip = ev.target.closest('[data-filter]');
+          if (chip) { listState.filter = chip.getAttribute('data-filter'); UI.render(); return; }
+          const item = ev.target.closest('[data-exp]');
+          if (item) { UI.go('#/travel/' + t.id + '/edit/' + item.getAttribute('data-exp')); return; }
+          const clr = ev.target.closest('[data-act="clear-q"]');
+          if (clr) { if (qEl) qEl.value = ''; setQ(''); }
         });
+
         const catSel = el.querySelector('#cat-filter');
         if (catSel) catSel.onchange = () => { listState.categoryId = catSel.value || null; listState.filter = 'all'; UI.render(); };
-        el.querySelectorAll('[data-exp]').forEach((b) => {
-          b.onclick = () => UI.go('#/travel/' + t.id + '/edit/' + b.getAttribute('data-exp'));
-        });
       }
     };
   });
