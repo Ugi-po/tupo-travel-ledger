@@ -229,6 +229,33 @@
     });
   }
 
+  /* ---------------- 캐릭터 ---------------- */
+  /** 캐릭터 이미지 — couple | bigpo | sopo (모두 배경 투명 PNG) */
+  function mascot(name, cls) {
+    return '<img class="mascot ' + (cls || '') + '" src="assets/mascot-' + name + '.png" alt="" ' +
+      'width="440" height="468" decoding="async" draggable="false">';
+  }
+
+  /** 결제 주체 미니 얼굴 — 빅포·소포만 캐릭터가 있다 */
+  function payerFace(payer, cls) {
+    const name = payer === '빅포' ? 'bigpo' : payer === '소포' ? 'sopo' : null;
+    if (!name) return '';
+    return '<img class="payer-face ' + (cls || '') + '" src="assets/mascot-' + name + '.png" alt="" ' +
+      'width="128" height="128" decoding="async" draggable="false">';
+  }
+
+  function payerName(payer, cls) {
+    const face = payerFace(payer, cls);
+    return face ? '<span class="payer-name">' + face + U.esc(payer) + '</span>' : U.esc(payer);
+  }
+
+  /** 결제 주체별 목록 앞머리 — 얼굴이 있으면 얼굴, 없으면 색 점 */
+  function payerLead(payer, key) {
+    const face = payerFace(payer);
+    if (face) return face + U.esc(payer);
+    return '<span class="dot" style="background:var(--' + key + ')"></span>' + U.esc(payer);
+  }
+
   /* ---------------- 조각 ---------------- */
   function payerPill(payer) {
     const cls = U.PAYER_KEYS[payer] || 'shared';
@@ -241,10 +268,10 @@
     return '<span class="status-chip ' + st + '"><span class="dot"></span>' + label + '</span>';
   }
 
-  function emptyState(emoji, title, sub, actionHtml) {
-    return '<div class="empty"><div class="emoji">' + emoji + '</div><div class="et">' + U.esc(title) + '</div>' +
+  function emptyState(emoji, title, sub, actionHtml, cls) {
+    return '<div class="empty' + (cls ? ' ' + cls : '') + '"><div class="emoji">' + emoji + '</div><div class="et">' + U.esc(title) + '</div>' +
       (sub ? '<div class="es">' + U.esc(sub) + '</div>' : '') +
-      (actionHtml ? '<div class="mt16">' + actionHtml + '</div>' : '') + '</div>';
+      (actionHtml ? '<div class="empty-act mt16">' + actionHtml + '</div>' : '') + '</div>';
   }
 
   function progressBar(value, total, cls) {
@@ -329,7 +356,8 @@
     const tid = currentTravelId();
     const t = tid ? Store.travel(tid) : null;
     el.innerHTML =
-      '<a class="side-brand" href="#/home" style="text-decoration:none;color:inherit"><span class="logo">투포</span>' +
+      '<a class="side-brand" href="#/home" style="text-decoration:none;color:inherit">' +
+      '<img class="logo" src="icons/icon-192.png" alt="투포" width="40" height="40">' +
       '<span class="sb-text"><span class="sb-t1">투포 가계부</span><span class="sb-t2">' + (t ? U.esc(t.name) : '여행 지출 관리') + '</span></span></a>' +
       '<div class="side-label">메뉴</div><div class="side-group">' +
       navItems(tid).map((it) => '<a class="side-link ' + (active === it.key ? 'active' : '') + '" href="' + it.href + '">' + icon(it.icon) + it.label + '</a>').join('') +
@@ -344,7 +372,7 @@
     const bar = document.getElementById('appbar');
     if (!cfg) cfg = {};
     if (cfg.brand) {
-      bar.innerHTML = '<div class="brand"><div class="logo">투포</div><div class="title-wrap">' +
+      bar.innerHTML = '<div class="brand"><img class="logo" src="icons/icon-192.png" alt="투포" width="36" height="36"><div class="title-wrap">' +
         '<div class="t1">' + U.esc(cfg.title || '투포 여행 가계부') + '</div>' +
         '<div class="t2">' + U.esc(cfg.sub || '') + '</div></div></div>' +
         (cfg.actions || '');
@@ -413,7 +441,7 @@
 
   const UI = {
     icon, catIcon, catGlyph, route, go, toast, overlay, closeOverlay, confirm: confirmDialog, alert: alertDialog,
-    prompt: promptSheet, formSheet, payerPill, statusChip, emptyState, progressBar,
+    prompt: promptSheet, formSheet, payerPill, payerFace, payerName, payerLead, mascot, statusChip, emptyState, progressBar,
     backupStatusLine, currentTravelId, render, rerender, tabbarHtml, renderSidebar,
     applyTheme, setTheme, themePref, resolvedTheme, isDark, palette, donut,
     get view() { return currentView; }

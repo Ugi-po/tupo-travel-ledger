@@ -579,7 +579,7 @@
     const pdf = buildPdf(images, {
       title: t.name + ' 여행 지출 리포트',
       author: '투포 여행 가계부',
-      creator: '투포 여행 가계부 v1.6.0',
+      creator: '투포 여행 가계부 v1.7.0',
       producer: '투포 여행 가계부 (순수 JS PDF)',
       date: now
     });

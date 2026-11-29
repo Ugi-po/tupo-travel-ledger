@@ -21,7 +21,7 @@
     let html = '';
 
     if (!hasData) {
-      html += '<div class="card pad">' + UI.emptyState('📊', '아직 통계가 없어요', '지출을 기록하면 카테고리·날짜·카드별 통계가 자동으로 만들어집니다.', '<a class="btn primary" href="#/travel/' + t.id + '/new">지출 기록</a>') + '</div>';
+      html += '<div class="card pad">' + UI.emptyState(UI.mascot('couple', 'empty-mascot'), '아직 통계가 없어요', '지출을 기록하면 카테고리·날짜·카드별 통계가 자동으로 만들어집니다.', '<a class="btn primary" href="#/travel/' + t.id + '/new">지출 기록</a>') + '</div>';
       return { title: '통계', sub: t.name, tab: 'stats', backTo: '#/travel/' + t.id, html: html };
     }
 
@@ -67,7 +67,7 @@
         const key = U.PAYER_KEYS[p];
         const v = s.byPayer[p] || 0;
         const base = p === '사전 결제' ? s.totalKrw : s.tripKrw;
-        return '<div class="bar-row"><div class="br-top"><div class="br-name"><span class="dot" style="background:var(--' + key + ')"></span>' + p +
+        return '<div class="bar-row"><div class="br-top"><div class="br-name">' + UI.payerLead(p, key) +
           (p === '사전 결제' ? ' <span class="badge amber">정산 제외</span>' : '') + '</div>' +
           '<div class="br-val">' + U.fmtKrw(v) + '<span class="pct">' + (base ? Math.round(v / base * 100) : 0) + '%</span></div></div>' +
           '<div class="bar-track"><div class="bar-fill ' + key + '" style="width:' + (p === '사전 결제' ? (v ? 100 : 0) : (v / maxPayer * 100)).toFixed(1) + '%"></div></div></div>';

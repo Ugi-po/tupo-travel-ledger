@@ -47,12 +47,12 @@
     if (!travels.length) {
       html += '<div class="hero" style="margin-bottom:16px">' +
         '<div class="hero-top"><div class="hero-name">투포 여행 가계부</div><span class="status-chip"><span class="dot"></span>오프라인 준비됨</span></div>' +
-        '<div class="hero-meta">빅포와 소포의 여행 지출, 한 대의 아이폰에 안전하게.</div>' +
+        '<div class="hero-meta">빅포와 소포의 여행 지출, 두 사람 폰에 실시간으로.</div>' +
         '<div class="hero-total-label">시작해 볼까요?</div>' +
         '<div class="hero-total" style="font-size:23px;line-height:1.35;letter-spacing:-.4px">첫 여행을 만들면<br>바로 기록할 수 있어요</div>' +
         '<div class="hero-actions"><a class="btn white" href="#/import">엑셀 가져오기</a><a class="btn primary" href="#/travel/new">여행 만들기</a></div>' +
         '</div>' +
-        '<div class="card pad">' + UI.emptyState('🧳', '아직 여행이 없어요', '여행명·국가·기간만 입력하면 기본 카테고리 13개가 자동으로 준비됩니다.', '<a class="btn primary" href="#/travel/new">새 여행 만들기</a>') + '</div>';
+        '<div class="card pad">' + UI.emptyState(UI.mascot('couple', 'empty-mascot'), '아직 여행이 없어요', '여행명·국가·기간만 입력하면 기본 카테고리 13개가 자동으로 준비됩니다.', '<a class="btn primary" href="#/travel/new">새 여행 만들기</a>') + '</div>';
     } else {
       const active = live.filter((t) => Store.travelStatus(t) === 'active');
       const upcoming = live.filter((t) => Store.travelStatus(t) === 'upcoming').sort((a, b) => String(a.startDate).localeCompare(String(b.startDate)));
@@ -64,10 +64,12 @@
         html += '<div class="hero" style="margin-bottom:14px">' +
           '<div class="hero-top"><div class="hero-name">' + U.esc(feat.name) + '</div><span class="status-chip ' + st + '"><span class="dot"></span>' + label + '</span></div>' +
           '<div class="hero-meta">' + (feat.country ? U.esc(feat.country) + ' · ' : '') + U.fmtDateShort(feat.startDate) + ' – ' + U.fmtDateShort(feat.endDate) + ' · ' + s.tripDays + '일</div>' +
+          '<div class="hero-money"><div class="hero-money-l">' +
           '<div class="hero-total-label">총 지출</div>' +
           '<div class="hero-total">' + U.fmtKrw(s.totalKrw) + '</div>' +
           '<div class="hero-sub">사전 결제 포함 · 지출 ' + s.expenseCount + '건</div>' +
           (s.estimatedCount ? '<div class="hero-est">예상 포함 약 ' + U.fmtKrw(s.estimatedTotalKrw) + ' (참고)</div>' : '') +
+          '</div>' + UI.mascot('couple', 'hero-mascot') + '</div>' +
           '<div class="hero-actions"><a class="btn white" href="#/travel/' + feat.id + '">여행 열기</a><a class="btn primary" href="#/travel/' + feat.id + '/new">' + UI.icon('plus', 'i') + '지출 기록</a></div>' +
           '</div>';
       }
@@ -102,7 +104,7 @@
       '<a class="menu-tile" href="#/settings"><span class="mi">' + UI.icon('settings') + '</span><span class="mt">설정</span><span class="ms">테마 · 기본값</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.6 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.7 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',

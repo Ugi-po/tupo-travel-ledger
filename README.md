@@ -4,8 +4,8 @@
 모든 데이터는 기기 내부 IndexedDB(`tupo_travel_ledger_db`)에 먼저 저장되고, **가족 코드**를 연결하면 두 기기가 Supabase를 통해 실시간으로 같은 장부를 함께 씁니다(연결하지 않으면 이 기기에만 저장). 외부 CDN·프레임워크·라이브러리는 쓰지 않습니다.
 
 - 순수 HTML / CSS / JavaScript (프레임워크·외부 라이브러리 없음)
-- 현재 버전 **v1.6.0** — 가족 코드 2인 실시간 동기화(오프라인 우선·자동 업로드/다운로드)
-- 이전 버전: v1.5.0 기준 환율·예상 원화 참고, 지출 복제, 지출 목록 키워드 검색
+- 현재 버전 **v1.7.0** — 빅포·소포 캐릭터 UI(앱 아이콘 로고, 투명 PNG 마스코트, 결제 주체 미니 얼굴, 하단 독 여백)
+- 이전 버전: v1.6.0 가족 코드 2인 실시간 동기화 / v1.5.0 기준 환율·예상 원화 참고·지출 복제·키워드 검색
 - IndexedDB 트랜잭션 기반 저장, 버전 관리(DB v2 / 백업 version 1)
 - Service Worker로 앱 셸 전체 캐싱 → 비행기 모드에서도 등록·수정·삭제·조회·통계·내보내기 동작
 - XLSX 생성/파싱(멀티 시트·셀 서식), CSV(UTF-8 BOM·EUC-KR) 생성/파싱을 외부 라이브러리 없이 구현
@@ -48,6 +48,7 @@ tupo-travel-ledger/
 ├─ sw.js                      Service Worker (앱 셸 프리캐시 + 오프라인 폴백)
 ├─ css/app.css                디자인 토큰(라이트/다크) · 아이폰 · 아이패드 · 데스크톱 반응형
 ├─ icons/                     앱 아이콘 (180/192/512/maskable — 투포 일러스트, 크림 배경)
+├─ assets/                    캐릭터 이미지 (배경 투명 PNG — 커플·빅포 얼굴·소포 얼굴)
 ├─ js/
 │  ├─ db.js                   IndexedDB 래퍼 (버전·트랜잭션)
 │  ├─ util.js                 통화·날짜·금액·카테고리 색·파일 유틸
@@ -229,12 +230,15 @@ python3 tests/test_export.py
 python3 tests/test_v15.py
 # 5-1) v1.6.0 — 가족 코드 동기화(두 브라우저 컨텍스트 A·B, 오프라인 복귀) · 실서버 사용
 python3 tests/test_sync.py
+# 5-2) v1.7.0 — 캐릭터 이미지 로딩·투명 PNG·결제 주체 미니 얼굴·빈 상태·하단 독 여백·오프라인 캐시
+python3 tests/test_v17.py
 # 6) 전체 라우트/가로 넘침 스모크 (라이트·다크 × 375/390/430/768/1024/1280 × 18화면)
 python3 tests/route_sweep.py
 # 7) 미리보기 스크린샷 재생성
 python3 tests/shots.py
+python3 tests/shots_v17.py
 ```
 
-- 결과 파일: `tests/out/results_core.json`, `results_rest.json`, `results_ui.json`, `results_export.json`, `results_v15.json`, `results_sync.json`
+- 결과 파일: `tests/out/results_core.json`, `results_rest.json`, `results_ui.json`, `results_export.json`, `results_v15.json`, `results_sync.json`, `results_v17.json`
 - 상세 결과와 체크리스트 대응표는 **`TEST_REPORT.md`** 참고.
-- 현재 결과: **기존 312개 + v1.6.0 동기화 검증 전부 통과**(핵심 108 + 데이터·오프라인 23 + UI 68 + 내보내기 52 + v1.5 61 + v1.6 동기화) + 라우트 스모크(216회 화면 확인) 통과.
+- 현재 결과: **412개 자동 검증 전부 통과**(핵심 108 + 데이터·오프라인 23 + UI 68 + 내보내기 52 + v1.5 61 + v1.6 동기화 47 + v1.7 캐릭터 UI 53) + 라우트 스모크(228회 화면 확인) 통과.

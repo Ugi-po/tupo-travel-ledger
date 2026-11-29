@@ -1,5 +1,5 @@
 /* 투포 여행 가계부 — Service Worker (앱 셸 전체 캐싱, 오프라인 동작) */
-const CACHE_NAME = 'tupo-ledger-v1.6.0';
+const CACHE_NAME = 'tupo-ledger-v1.7.0';
 const ASSETS = [
   './',
   'index.html',
@@ -20,6 +20,9 @@ const ASSETS = [
   'js/screens-manage.js',
   'js/screens-import.js',
   'js/app.js',
+  'assets/mascot-couple.png',
+  'assets/mascot-bigpo.png',
+  'assets/mascot-sopo.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',

@@ -45,7 +45,7 @@
   function dayGroupsHtml(t, filtered) {
     const groups = Store.groupByDay(t.id, filtered);
     if (!groups.length) {
-      return '<div class="empty"><div class="emoji">🧾</div><div class="et">해당하는 지출이 없어요</div>' +
+      return '<div class="empty"><div class="emoji">' + UI.mascot('couple', 'empty-mascot sm') + '</div><div class="et">해당하는 지출이 없어요</div>' +
         '<div class="es">다른 일차나 카테고리를 선택해 보세요.</div></div>';
     }
     return groups.map((g) =>
@@ -99,7 +99,7 @@
       ['빅포', '소포', '공동 비용'].map((p) => {
         const key = U.PAYER_KEYS[p];
         const v = s.byPayer[p] || 0;
-        return '<div class="bar-row"><div class="br-top"><div class="br-name"><span class="dot" style="background:var(--' + key + ')"></span>' + p + '</div>' +
+        return '<div class="bar-row"><div class="br-top"><div class="br-name">' + UI.payerLead(p, key) + '</div>' +
           '<div class="br-val">' + U.fmtKrw(v) + '<span class="pct">' + (s.tripKrw ? Math.round(v / s.tripKrw * 100) : 0) + '%</span></div></div>' +
           '<div class="bar-track"><div class="bar-fill ' + key + '" style="width:' + (v / maxPayer * 100).toFixed(1) + '%"></div></div></div>';
       }).join('') +
@@ -112,7 +112,7 @@
     // 최근 지출
     html += '<div class="section"><div class="section-head"><h2>최근 지출</h2><a class="link" href="#/travel/' + t.id + '/expenses">전체 ' + s.expenseCount + '건</a></div>';
     if (s.expenseCount) html += recentHtml(t.id, 5);
-    else html += '<div class="card pad">' + UI.emptyState('🧾', '기록된 지출이 없어요', '여행 중 현지 통화와 금액만 빠르게 입력해 보세요.', '<a class="btn primary" href="#/travel/' + t.id + '/new">첫 지출 기록</a>') + '</div>';
+    else html += '<div class="card pad">' + UI.emptyState(UI.mascot('sopo', 'empty-mascot'), '아직 기록된 지출이 없어요', '여행 중 현지 통화와 금액만 빠르게 입력해 보세요. 소포가 기다리고 있어요.', '<a class="btn primary" href="#/travel/' + t.id + '/new">첫 지출 기록</a>') + '</div>';
     html += '</div>';
 
     // 바로가기
@@ -263,16 +263,16 @@
           '<div class="day-block" data-group="' + g.key + '">' + dayHead(g) +
           '<div class="exp-list">' + g.items.map((e) => expenseItem(e)).join('') + '</div></div>').join('');
       } else if (!c.items.length && base.length) {
-        out += '<div class="empty" style="padding:28px 8px"><div class="emoji">🔍</div><div class="et">' +
+        out += '<div class="empty" style="padding:28px 8px"><div class="emoji">' + UI.mascot('couple', 'empty-mascot sm') + '</div><div class="et">' +
           (q ? '‘' + U.esc(q) + '’ 검색 결과 없음' : '해당하는 지출이 없어요') + '</div><div class="es">' +
           (q ? '다른 검색어로 찾아보거나 검색어를 지워 보세요.' : '다른 일차나 카테고리를 선택해 보세요.') + '</div>' +
           (q ? '<div class="mt16"><button class="btn sm ghost" data-act="clear-q">검색어 지우기</button></div>' : '') + '</div>';
       } else if (!c.items.length) {
-        out += '<div class="empty" style="padding:28px 8px"><div class="emoji">🧾</div><div class="et">지출이 없어요</div>' +
+        out += '<div class="empty" style="padding:28px 8px"><div class="emoji">' + UI.mascot('sopo', 'empty-mascot sm') + '</div><div class="et">지출이 없어요</div>' +
           '<div class="es">여행 중 지출을 기록하면 일자별로 정리됩니다.</div>' +
           '<div class="mt16"><a class="btn primary" href="#/travel/' + t.id + '/new">지출 등록</a></div></div>';
       } else {
-        out += '<div class="empty" style="padding:28px 8px"><div class="emoji">🧾</div><div class="et">해당하는 지출이 없어요</div>' +
+        out += '<div class="empty" style="padding:28px 8px"><div class="emoji">' + UI.mascot('sopo', 'empty-mascot sm') + '</div><div class="et">해당하는 지출이 없어요</div>' +
           '<div class="es">다른 일차나 카테고리를 선택해 보세요.</div></div>';
       }
       if (c.items.length) {

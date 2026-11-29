@@ -170,7 +170,8 @@
 
       '<div class="form-section"><label class="form-label">결제 주체 <span class="req">필수</span></label>' +
       '<div class="seg" id="ef-payers">' + U.PAYERS.map((p) =>
-        '<button type="button" class="sb' + (values.payer === p ? ' on' : '') + '" data-payer="' + p + '">' + p + '</button>').join('') + '</div>' +
+        '<button type="button" class="sb' + (values.payer === p ? ' on' : '') + '" data-payer="' + p + '">' +
+        UI.payerFace(p) + '<span class="sb-t">' + p + '</span></button>').join('') + '</div>' +
       '<div class="help" id="ef-payer-help">' + (values.payer === '사전 결제' ? '사전 결제는 여행 중 지출·1일 평균·정산에서 제외되고, 여행 전체 총지출에만 더해집니다.' : '빅포·소포·공동 비용은 여행 중 지출로 합산됩니다.') + '</div></div>' +
 
       '<div class="form-section"><label class="form-label">결제 수단 <span class="req">필수</span></label>' +

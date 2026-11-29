@@ -54,9 +54,9 @@
     const list = matched();
     if (!list.length) {
       const q = state.q.trim();
-      return UI.emptyState(q ? '🔍' : '🧳',
+      return UI.emptyState(UI.mascot('couple', 'empty-mascot'),
         q ? '검색 결과가 없어요' : (state.filter === 'all' ? '아직 여행이 없어요' : '해당하는 여행이 없어요'),
-        q ? '다른 이름이나 국가로 찾아보세요.' : '여행명·국가·기간만 입력하면 기본 카테고리 13개가 자동으로 준비됩니다.',
+        q ? '다른 이름이나 나라로 다시 찾아볼까요?' : '여행명·국가·기간만 입력하면 기본 카테고리 13개가 자동으로 준비됩니다.',
         q ? '' : '<a class="btn primary" href="#/travel/new">새 여행 만들기</a>');
     }
     return '<div class="trip-grid">' + list.map(card).join('') + '</div>';

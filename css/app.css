@@ -176,6 +176,10 @@ input, select, textarea { min-width: 0; }
   font-weight: 800; font-size: 11px; letter-spacing: -.6px;
   box-shadow: 0 6px 14px -8px rgba(28, 29, 31, .45);
 }
+.appbar img.logo {
+  object-fit: cover;
+  box-shadow: 0 2px 6px -2px rgba(92, 68, 22, .28), 0 0 0 1px rgba(92, 68, 22, .1);
+}
 html[data-theme="dark"] .appbar .logo,
 html[data-theme="dark"] .side-brand .logo {
   background: linear-gradient(150deg, var(--butter), var(--butter-deep) 78%);
@@ -211,7 +215,7 @@ html[data-theme="dark"] .side-brand .logo {
   overscroll-behavior-y: contain;
 }
 .view-inner {
-  padding: 18px max(16px, var(--safe-r)) calc(112px + var(--safe-b)) max(16px, var(--safe-l));
+  padding: 18px max(16px, var(--safe-r)) calc(152px + var(--safe-b)) max(16px, var(--safe-l));
   max-width: var(--maxw);
   margin: 0 auto;
   width: 100%;
@@ -324,6 +328,7 @@ html[data-theme="dark"] .tabbar .tab.add {
   background: linear-gradient(150deg, #34353A, #1C1D1F 72%);
   color: var(--on-primary); font-weight: 800; font-size: 11.5px; letter-spacing: -.6px;
 }
+.side-brand img.logo { object-fit: cover; box-shadow: 0 2px 6px -2px rgba(92, 68, 22, .28), 0 0 0 1px rgba(92, 68, 22, .1); }
 .side-brand .sb-t1 { display: block; font-size: 15px; font-weight: 780; letter-spacing: -.3px; }
 .side-brand .sb-t2 { display: block; font-size: 11px; color: var(--muted); margin-top: 1px; max-width: 148px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-brand .sb-text { display: block; min-width: 0; }
@@ -804,6 +809,27 @@ html[data-theme="dark"] .cat-ico { background: var(--tint-d, #262C28); color: va
 .empty .emoji { font-size: 34px; margin-bottom: 8px; }
 .empty .et { font-size: 15px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
 .empty .es { font-size: 12.5px; line-height: 1.55; max-width: 300px; margin: 0 auto; }
+.empty .empty-act { margin-top: 16px; }
+
+/* ---------------- 캐릭터 (빅포 · 소포) ---------------- */
+.mascot { display: block; height: auto; object-fit: contain; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+.empty .emoji .mascot { margin: 0 auto 10px; }
+.empty .emoji .empty-mascot { width: 168px; height: auto; filter: drop-shadow(0 10px 16px rgba(120, 84, 20, .16)); }
+.empty .emoji .empty-mascot.sm { width: 86px; filter: drop-shadow(0 8px 12px rgba(120, 84, 20, .14)); }
+html[data-theme="dark"] .empty .emoji .empty-mascot { filter: drop-shadow(0 12px 18px rgba(0, 0, 0, .55)); }
+.hero .hero-money { display: flex; align-items: flex-end; gap: 8px; }
+.hero .hero-money-l { flex: 1; min-width: 0; }
+.hero .hero-mascot { width: 88px; height: auto; flex: none; margin-bottom: 2px; filter: drop-shadow(0 8px 14px rgba(120, 84, 20, .22)); }
+html[data-theme="dark"] .hero .hero-mascot { filter: drop-shadow(0 10px 16px rgba(0, 0, 0, .5)); }
+@media (max-width: 379px) {
+  .hero .hero-mascot { width: 76px; }
+  .empty .emoji .empty-mascot { width: 148px; }
+}
+.payer-face { width: 20px; height: 20px; border-radius: 50%; flex: none; display: inline-block; vertical-align: -5px; object-fit: contain; }
+.payer-name { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.br-name .payer-face { margin-right: 3px; vertical-align: -4px; }
+.seg .sb { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.seg .sb .payer-face { width: 19px; height: 19px; vertical-align: 0; }
 
 .info-box { border-radius: 15px; padding: 13px 14px; font-size: 12.5px; line-height: 1.55; background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line-2); display: flex; gap: 9px; }
 .info-box .ii { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--muted); }
@@ -947,11 +973,13 @@ table.imp td.msg { white-space: normal; min-width: 120px; color: var(--muted); }
 @media (min-width: 700px) {
   :root { --maxw: 800px; }
   .hero .hero-actions .btn { flex: 0 1 auto; min-width: 168px; max-width: 240px; }
-  .view-inner { padding: 24px 26px calc(108px + var(--safe-b)); }
+  .view-inner { padding: 24px 26px calc(146px + var(--safe-b)); }
   .stat-grid { grid-template-columns: repeat(4, 1fr); }
   .stat-grid.two { grid-template-columns: repeat(2, 1fr); }
   .hero { padding: 24px; }
   .hero .hero-total { font-size: 40px; }
+  .hero .hero-mascot { width: 112px; }
+  .empty .emoji .empty-mascot { width: 190px; }
   .menu-grid { grid-template-columns: repeat(3, 1fr); }
   .map-grid { grid-template-columns: 1fr 1fr; column-gap: 18px; }
   .trip-grid { grid-template-columns: repeat(2, 1fr); }
