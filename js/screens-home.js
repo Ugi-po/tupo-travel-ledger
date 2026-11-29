@@ -7,7 +7,8 @@
     const st = Store.travelStatus(t);
     const statusLabel = st === 'active' ? '여행 중' : st === 'upcoming' ? '예정' : st === 'ended' ? '종료' : '보관';
     const days = U.daysInclusive(t.startDate, t.endDate);
-    return '<a class="trip-card" href="#/travel/' + t.id + '">' +
+    return '<a class="trip-card' + (t.coverImage ? ' has-cover' : '') + '" href="#/travel/' + t.id + '">' +
+      (t.coverImage ? '<div class="tc-cover"><img src="' + U.esc(t.coverImage) + '" alt="" loading="lazy"></div>' : '') +
       '<div class="tc-top">' +
       '<div class="tc-name">' + U.esc(t.name) + '</div>' +
       '<span class="badge ' + (st === 'active' ? 'green' : st === 'upcoming' ? 'amber' : 'gray') + '">' + statusLabel + '</span>' +
@@ -104,7 +105,7 @@
       '<a class="menu-tile" href="#/settings"><span class="mi">' + UI.icon('settings') + '</span><span class="mt">설정</span><span class="ms">테마 · 기본값</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.7 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.8 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',
@@ -135,6 +136,343 @@
     return list.some((t) => Store.summary(t.id).unconfirmedCount > 0);
   }
 
+  /* ---------------- 여행 기간 · 커버 사진 (v1.8.0) ---------------- */
+
+  /** '2.13 (토) – 2.17 (수) · 3박 4일' 아래 줄 */
+  function rangeSubText(start, end) {
+    if (!U.parseISODate(start) || !U.parseISODate(end)) return '시작일과 종료일을 골라 주세요';
+    const days = U.daysInclusive(start, end);
+    if (end < start) return '종료일이 시작일보다 빠릅니다';
+    return (days - 1) + '박 ' + days + '일 · 탭해서 기간 고르기';
+  }
+
+  function coverPickHtml(t) {
+    const url = (t && t.coverImage) || '';
+    return '<div class="cover-pick' + (url ? ' has' : '') + '" id="tf-cover"' + (url ? ' data-cover="' + U.esc(url) + '"' : '') + '>' +
+      '<div class="cp-thumb"></div>' +
+      '<div class="cp-body"><div class="cp-title" id="tf-cover-title">' + (url ? '커버 사진 사용 중' : '사진 없음') + '</div>' +
+      '<div class="cp-sub" id="tf-cover-sub">' + (url ? coverSizeText(url) : '고르면 600px로 자동 줄여 저장합니다') + '</div></div>' +
+      '<div class="cp-actions">' +
+      '<button type="button" class="cp-btn" id="tf-cover-pick">' + (url ? '바꾸기' : '사진 선택') + '</button>' +
+      (url ? '<button type="button" class="cp-btn del" id="tf-cover-del">삭제</button>' : '') +
+      '</div></div>' +
+      '<input class="file-hidden" id="tf-cover-file" type="file" accept="image/*" aria-label="여행 커버 사진 선택">';
+  }
+
+  function coverSizeText(url) {
+    const bytes = Math.round(String(url).length * 0.75);
+    return 'JPEG · 약 ' + Math.max(1, Math.round(bytes / 1024)) + 'KB · 600px 이내';
+  }
+
+  /** 사진 → 캔버스 리사이즈(긴 변 600px) + JPEG 압축 → Data URL */
+  const COVER_MAX = 600;
+  const COVER_QUALITY = 0.78;
+  const COVER_MAX_BYTES = 120 * 1024;
+
+  function compressCover(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type || '')) {
+        reject(new Error('이미지 파일을 선택해 주세요.'));
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      const fail = function (msg) {
+        URL.revokeObjectURL(url);
+        reject(new Error(msg));
+      };
+      img.onload = function () {
+        try {
+          const nw = img.naturalWidth || img.width;
+          const nh = img.naturalHeight || img.height;
+          if (!nw || !nh) throw new Error('사진 크기를 읽지 못했어요.');
+          const scale = Math.min(1, COVER_MAX / Math.max(nw, nh));
+          const w = Math.max(1, Math.round(nw * scale));
+          const h = Math.max(1, Math.round(nh * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          let q = COVER_QUALITY;
+          let data = canvas.toDataURL('image/jpeg', q);
+          let guard = 0;
+          while (data.length * 0.75 > COVER_MAX_BYTES && guard < 4) {
+            guard++;
+            q = Math.max(0.5, q - 0.1);
+            data = canvas.toDataURL('image/jpeg', q);
+          }
+          URL.revokeObjectURL(url);
+          resolve({ dataUrl: data, width: w, height: h, bytes: Math.round(data.length * 0.75) });
+        } catch (err) {
+          fail(err.message || '사진을 줄이지 못했어요.');
+        }
+      };
+      img.onerror = function () { fail('사진을 읽지 못했어요. 다른 사진으로 해 보세요.'); };
+      img.src = url;
+    });
+  }
+
+  /** 월간 기간 달력 — 첫 탭 = 시작일, 두 탭 = 종료일(앞 날짜를 탭하면 순서 자동 스왑) */
+  const WEEK_KO = ['일', '월', '화', '수', '목', '금', '토'];
+
+  function bindRangePicker(el) {
+    const startEl = el.querySelector('#tf-start');
+    const endEl = el.querySelector('#tf-end');
+    const btn = el.querySelector('#tf-range-btn');
+    const panel = el.querySelector('#tf-cal');
+    const mainEl = el.querySelector('#tf-range-main');
+    const subEl = el.querySelector('#tf-range-sub');
+    if (!startEl || !endEl || !btn || !panel) return;
+
+    const view = { y: 0, m: 0 };
+    const sel = { anchor: '', hover: '' };
+
+    const dayIso = (y, m, d) => y + '-' + U.pad2(m + 1) + '-' + U.pad2(d);
+
+    function syncSummary() {
+      if (sel.anchor) {
+        if (mainEl) mainEl.textContent = U.fmtDateShort(sel.anchor) + ' – 종료일 선택';
+        if (subEl) subEl.textContent = '달력에서 종료일을 탭하세요';
+        return;
+      }
+      if (mainEl) mainEl.textContent = (startEl.value && endEl.value)
+        ? U.fmtDateShort(startEl.value) + ' – ' + U.fmtDateShort(endEl.value)
+        : '기간을 선택해 주세요';
+      if (subEl) subEl.textContent = rangeSubText(startEl.value, endEl.value);
+    }
+
+    function viewFrom(iso) {
+      const d = U.parseISODate(iso) || new Date();
+      view.y = d.getFullYear();
+      view.m = d.getMonth();
+    }
+
+    function shift(months) {
+      const d = new Date(view.y, view.m + months, 1);
+      view.y = d.getFullYear();
+      view.m = d.getMonth();
+      paint();
+    }
+
+    function rangeNow() {
+      if (sel.anchor) {
+        const b = sel.hover || sel.anchor;
+        return sel.anchor < b ? [sel.anchor, b, true] : [b, sel.anchor, true];
+      }
+      const a = startEl.value;
+      const b = endEl.value && endEl.value >= a ? endEl.value : a;
+      return a ? [a, b, false] : ['', '', false];
+    }
+
+    function paint() {
+      const y = view.y;
+      const m = view.m;
+      const firstDow = new Date(y, m, 1).getDay();
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const prevDays = new Date(y, m, 0).getDate();
+      const today = U.todayISO();
+      const span = rangeNow();
+      const lo = span[0];
+      const hi = span[1];
+      const preview = span[2];
+
+      const years = [];
+      const baseY = new Date().getFullYear();
+      for (let yy = baseY - 3; yy <= baseY + 5; yy++) years.push(yy);
+      if (years.indexOf(y) < 0) { years.push(y); years.sort((a, b) => a - b); }
+
+      let cells = '';
+      for (let i = 0; i < firstDow; i++) {
+        const d = prevDays - firstDow + 1 + i;
+        cells += '<button type="button" class="rc-day out" tabindex="-1" data-d="' + dayIso(y, m - 1, d) + '"><span class="n">' + d + '</span></button>';
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = dayIso(y, m, d);
+        const dow = (firstDow + d - 1) % 7;
+        const cls = ['rc-day'];
+        if (dow === 0) cls.push('sun');
+        if (dow === 6) cls.push('sat');
+        if (iso === today) cls.push('today');
+        if (lo && iso >= lo && iso <= hi) cls.push('band');
+        if (preview) cls.push('preview');
+        if (lo && iso === lo) cls.push('at-start');
+        if (hi && iso === hi) cls.push('at-end');
+        if ((lo && iso === lo) || (hi && iso === hi)) cls.push('edge');
+        if (sel.anchor && iso === sel.anchor) cls.push('pending');
+        cells += '<button type="button" class="' + cls.join(' ') + '" data-d="' + iso + '"' +
+          ' aria-label="' + U.fmtDateLong(iso) + '"><span class="n">' + d + '</span></button>';
+      }
+      const tail = (7 - ((firstDow + daysInMonth) % 7)) % 7;
+      for (let d = 1; d <= tail; d++) {
+        cells += '<button type="button" class="rc-day out" tabindex="-1" data-d="' + dayIso(y, m + 1, d) + '"><span class="n">' + d + '</span></button>';
+      }
+
+      const hint = sel.anchor ? '이제 종료일을 탭하세요' : '시작일을 탭하세요';
+      syncSummary();
+
+      panel.innerHTML =
+        '<div class="rc-head">' +
+        '<button type="button" class="rc-nav" data-nav="-1" aria-label="이전 달">' + UI.icon('back') + '</button>' +
+        '<div class="rc-title">' +
+        '<select id="tf-cal-y" aria-label="연도">' + years.map((yy) => '<option value="' + yy + '"' + (yy === y ? ' selected' : '') + '>' + yy + '년</option>').join('') + '</select>' +
+        '<select id="tf-cal-m" aria-label="월">' + Array.from({ length: 12 }, (_, i) => i).map((mm) => '<option value="' + mm + '"' + (mm === m ? ' selected' : '') + '>' + (mm + 1) + '월</option>').join('') + '</select>' +
+        '</div>' +
+        '<button type="button" class="rc-nav next" data-nav="1" aria-label="다음 달">' + UI.icon('back') + '</button>' +
+        '</div>' +
+        '<div class="rc-grid">' + WEEK_KO.map((w, i) => '<div class="rc-dow' + (i === 0 ? ' sun' : '') + '">' + w + '</div>').join('') + cells + '</div>' +
+        '<div class="rc-foot"><span class="rc-hint" id="tf-cal-hint">' + hint + '</span>' +
+        '<span class="rc-tools"><button type="button" id="tf-cal-today">오늘</button>' +
+        '<button type="button" id="tf-cal-close">닫기</button></span></div>';
+    }
+
+    function open() {
+      viewFrom(startEl.value || U.todayISO());
+      sel.anchor = '';
+      sel.hover = '';
+      panel.hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      paint();
+    }
+
+    function close() {
+      panel.hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      sel.anchor = '';
+      sel.hover = '';
+      syncSummary();
+    }
+
+    function pick(iso) {
+      if (!U.parseISODate(iso)) return;
+      const d = U.parseISODate(iso);
+      if (d.getFullYear() !== view.y || d.getMonth() !== view.m) viewFrom(iso);
+      if (!sel.anchor) {
+        sel.anchor = iso;
+        sel.hover = '';
+        paint();
+        return;
+      }
+      let a = sel.anchor;
+      let b = iso;
+      if (b < a) { const tmp = a; a = b; b = tmp; }
+      startEl.value = a;
+      endEl.value = b;
+      sel.anchor = '';
+      sel.hover = '';
+      syncSummary();
+      paint();
+      window.setTimeout(function () { if (!sel.anchor && !panel.hidden) close(); }, 240);
+    }
+
+    btn.addEventListener('click', function () {
+      if (panel.hidden) open();
+      else close();
+    });
+
+    panel.addEventListener('click', function (e) {
+      const nav = e.target.closest('[data-nav]');
+      if (nav) { shift(Number(nav.getAttribute('data-nav'))); return; }
+      if (e.target.closest('#tf-cal-today')) {
+        viewFrom(U.todayISO());
+        sel.anchor = '';
+        sel.hover = '';
+        paint();
+        return;
+      }
+      if (e.target.closest('#tf-cal-close')) { close(); return; }
+      const day = e.target.closest('[data-d]');
+      if (day) pick(day.getAttribute('data-d'));
+    });
+
+    panel.addEventListener('mouseover', function (e) {
+      if (!sel.anchor) return;
+      const day = e.target.closest('[data-d]');
+      if (!day) return;
+      const iso = day.getAttribute('data-d');
+      if (iso !== sel.hover) { sel.hover = iso; paint(); }
+    });
+
+    panel.addEventListener('change', function (e) {
+      if (e.target.id === 'tf-cal-y') { view.y = Number(e.target.value); paint(); }
+      if (e.target.id === 'tf-cal-m') { view.m = Number(e.target.value); paint(); }
+    });
+
+    ['change', 'input'].forEach(function (ev) {
+      startEl.addEventListener(ev, syncSummary);
+      endEl.addEventListener(ev, syncSummary);
+    });
+
+    syncSummary();
+  }
+
+  /** 커버 사진 선택 · 삭제 — 고른 사진을 압축해 폼에 보관한다 */
+  function bindCover(el) {
+    const wrap = el.querySelector('#tf-cover');
+    const fileEl = el.querySelector('#tf-cover-file');
+    if (!wrap || !fileEl) return function () { return undefined; };
+    let current = wrap.getAttribute('data-cover') || null;
+
+    function paint() {
+      const thumb = wrap.querySelector('.cp-thumb');
+      const title = wrap.querySelector('#tf-cover-title');
+      const sub = wrap.querySelector('#tf-cover-sub');
+      const pick = wrap.querySelector('#tf-cover-pick');
+      let del = wrap.querySelector('#tf-cover-del');
+      wrap.classList.toggle('has', !!current);
+      if (current) wrap.setAttribute('data-cover', current);
+      else wrap.removeAttribute('data-cover');
+      if (current) thumb.innerHTML = '<img src="' + U.esc(current) + '" alt="여행 커버 사진 미리보기">';
+      else thumb.innerHTML = UI.icon('cat-map');
+      title.textContent = current ? '커버 사진 사용 중' : '사진 없음';
+      sub.textContent = current ? coverSizeText(current) : '고르면 600px로 자동 줄여 저장합니다';
+      if (pick) pick.textContent = current ? '바꾸기' : '사진 선택';
+      if (current && !del) {
+        del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'cp-btn del';
+        del.id = 'tf-cover-del';
+        del.textContent = '삭제';
+        pick.parentNode.appendChild(del);
+        del.onclick = remove;
+      } else if (!current && del) {
+        del.remove();
+      }
+    }
+
+    function remove() {
+      current = null;
+      fileEl.value = '';
+      paint();
+      UI.toast('커버 사진을 지웠어요. 저장하면 적용됩니다.', 'ok');
+    }
+
+    const pickBtn = wrap.querySelector('#tf-cover-pick');
+    if (pickBtn) pickBtn.onclick = function () { fileEl.click(); };
+    const delBtn = wrap.querySelector('#tf-cover-del');
+    if (delBtn) delBtn.onclick = remove;
+
+    paint();
+
+    fileEl.addEventListener('change', async function () {
+      const file = fileEl.files && fileEl.files[0];
+      if (!file) return;
+      try {
+        const out = await compressCover(file);
+        current = out.dataUrl;
+        paint();
+        UI.toast('사진을 ' + out.width + '×' + out.height + '로 줄여 담았어요.', 'ok');
+      } catch (err) {
+        fileEl.value = '';
+        UI.toast(err.message, 'err');
+      }
+    });
+
+    return function () { return current || null; };
+  }
+
   function travelFormHtml(t) {
     const isNew = !t;
     const today = U.todayISO();
@@ -152,9 +490,17 @@
       '<div class="form-section"><label class="form-label" for="tf-country">국가 <span class="opt">선택</span></label>' +
       '<input class="input" id="tf-country" type="text" placeholder="예: 일본" value="' + U.esc(t ? t.country : '') + '" maxlength="30"></div>' +
       '<div class="form-section"><label class="form-label">여행 기간 <span class="req">필수</span></label>' +
-      '<div class="field-row"><div><div class="help" style="margin:0 0 5px">시작일</div><input class="input" id="tf-start" type="date" value="' + U.esc(start) + '" required></div>' +
+      '<button type="button" class="range-btn" id="tf-range-btn" aria-expanded="false" aria-controls="tf-cal">' +
+      '<span class="rb-ico">' + UI.icon('calendar') + '</span>' +
+      '<span class="rb-body"><span class="rb-main" id="tf-range-main">' + U.fmtDateShort(start) + ' – ' + U.fmtDateShort(end) + '</span>' +
+      '<span class="rb-sub" id="tf-range-sub">' + rangeSubText(start, end) + '</span></span>' +
+      '<span class="rb-chev">' + UI.icon('down') + '</span></button>' +
+      '<div class="range-cal" id="tf-cal" hidden></div>' +
+      '<div class="field-row mt10"><div><div class="help" style="margin:0 0 5px">시작일</div><input class="input" id="tf-start" type="date" value="' + U.esc(start) + '" required></div>' +
       '<div><div class="help" style="margin:0 0 5px">종료일</div><input class="input" id="tf-end" type="date" value="' + U.esc(end) + '" required></div></div>' +
-      '<div class="help">여행 시작일 전에 쓴 지출은 지출 목록에서 <b>사전 준비</b>로 모입니다.</div></div>' +
+      '<div class="help">달력에서 시작일 → 종료일을 차례로 탭하면 기간이 한 번에 채워집니다(직접 입력도 가능). 시작일 전에 쓴 지출은 <b>사전 준비</b>로 모입니다.</div></div>' +
+      '<div class="form-section"><label class="form-label">여행 커버 사진 <span class="opt">선택</span></label>' +
+      coverPickHtml(t) + '</div>' +
       '<div class="form-section"><label class="form-label" for="tf-fx-currency">기준 환율 <span class="opt">선택</span></label>' +
       '<select class="select" id="tf-fx-currency" aria-label="기준 통화">' + fxOptions + '</select>' +
       '<div class="fx-line">' +
@@ -175,6 +521,8 @@
     const fxCurEl = el.querySelector('#tf-fx-currency');
     const fxRateEl = el.querySelector('#tf-fx-rate');
     const fxEq = el.querySelector('#tf-fx-eq');
+    bindRangePicker(el);
+    const coverOf = bindCover(el);
     if (fxCurEl && fxEq) {
       fxCurEl.addEventListener('change', () => {
         fxEq.textContent = U.fxUnitOf(fxCurEl.value) + ' ' + fxCurEl.value + ' =';
@@ -192,7 +540,8 @@
         fxCurrency: fxCurrency,
         fxRate: rateRaw,
         fxRateRaw: rateRaw,
-        fxUnit: fxCurrency ? U.fxUnitOf(fxCurrency) : null
+        fxUnit: fxCurrency ? U.fxUnitOf(fxCurrency) : null,
+        coverImage: coverOf()
       };
     };
   }
@@ -231,7 +580,8 @@
           try {
             const t = await Store.createTravel({
               name: v.name, country: v.country, startDate: v.startDate, endDate: v.endDate,
-              fxCurrency: fx.fxRate === null ? null : v.fxCurrency, fxRate: fx.fxRate, fxUnit: v.fxUnit
+              fxCurrency: fx.fxRate === null ? null : v.fxCurrency, fxRate: fx.fxRate, fxUnit: v.fxUnit,
+              coverImage: v.coverImage || null
             });
             UI.toast('여행을 만들었어요.', 'ok');
             UI.go('#/travel/' + t.id);
@@ -266,7 +616,8 @@
           try {
             await Store.updateTravel(t.id, {
               name: v.name, country: v.country, startDate: v.startDate, endDate: v.endDate,
-              fxCurrency: fx.fxRate === null ? null : v.fxCurrency, fxRate: fx.fxRate, fxUnit: v.fxUnit
+              fxCurrency: fx.fxRate === null ? null : v.fxCurrency, fxRate: fx.fxRate, fxUnit: v.fxUnit,
+              coverImage: v.coverImage || null
             });
             UI.toast('저장했어요.', 'ok');
             UI.go('#/travel/' + t.id);

@@ -73,7 +73,8 @@
 
     let html = '';
     html += '<div class="hero">' +
-      '<div class="hero-top"><div class="hero-name">' + U.esc(t.name) + '</div>' +
+      '<div class="hero-top">' + (t.coverImage ? '<div class="hero-cover"><img src="' + U.esc(t.coverImage) + '" alt=""></div>' : '') +
+      '<div class="hero-name">' + U.esc(t.name) + '</div>' +
       '<span class="status-chip ' + st + '"><span class="dot"></span>' + statusLabel + '</span></div>' +
       '<div class="hero-meta">' + (t.country ? U.esc(t.country) + ' · ' : '') + U.fmtDateShort(t.startDate) + ' – ' + U.fmtDateShort(t.endDate) + ' · ' + s.tripDays + '일</div>' +
       '<div class="hero-total-label">총 지출</div>' +

@@ -1087,3 +1087,141 @@ html[data-theme="dark"] .sync-chip { box-shadow: none; }
 }
 .btn-row { display: flex; gap: 8px; }
 .btn-row .btn { flex: 1 1 0; min-width: 0; }
+
+/* ============================================================
+   13. 여행 커버 사진 · 기간 달력 (v1.8.0)
+   ============================================================ */
+
+/* 커버 사진 — 여행 카드 상단 밴드 (사진이 있는 여행만) */
+.trip-card { overflow: hidden; }
+.trip-card .tc-cover {
+  margin: -16px -16px 13px;
+  height: 104px;
+  background: var(--surface-3);
+  display: block;
+}
+.trip-card .tc-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.trip-card.has-cover .tc-name { font-size: 16.5px; }
+
+/* 커버 사진 — 여행 대시보드 히어로 헤더의 작은 썸네일 */
+.hero .hero-cover {
+  width: 46px; height: 46px; border-radius: 14px; overflow: hidden; flex: none;
+  background: var(--surface-3);
+  border: 1px solid color-mix(in srgb, var(--butter-deep) 46%, transparent);
+  box-shadow: 0 4px 12px -7px rgba(60, 44, 14, .5);
+}
+.hero .hero-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* 커버 사진 — 여행 폼 선택 상자 */
+.cover-pick {
+  display: flex; align-items: center; gap: 11px;
+  padding: 11px 12px; border-radius: 14px;
+  background: var(--surface-2); border: 1.5px dashed var(--line);
+}
+.cover-pick.has { border-style: solid; border-color: var(--line-2); background: var(--surface); }
+.cover-pick .cp-thumb {
+  width: 78px; height: 58px; border-radius: 11px; overflow: hidden; flex: none;
+  background: var(--surface-3); display: grid; place-items: center; color: var(--faint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent);
+}
+.cover-pick .cp-thumb svg { width: 20px; height: 20px; }
+.cover-pick .cp-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover-pick .cp-body { flex: 1; min-width: 0; }
+.cover-pick .cp-title { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.cover-pick .cp-sub { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.cover-pick .cp-actions { display: flex; flex-direction: column; gap: 5px; flex: none; }
+.cover-pick .cp-btn {
+  height: 32px; padding: 0 11px; border-radius: 10px; white-space: nowrap;
+  background: var(--surface); border: 1px solid var(--line);
+  font: inherit; font-size: 12px; font-weight: 700; color: var(--ink-2);
+}
+.cover-pick .cp-btn:active { transform: scale(.97); }
+.cover-pick .cp-btn.del { color: var(--danger); background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 26%, transparent); }
+.file-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* 기간 선택 — 요약 버튼 + 월간 달력 */
+.range-btn {
+  display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
+  padding: 11px 12px; border-radius: 14px; color: inherit;
+  background: var(--surface-2); border: 1.5px solid var(--line);
+}
+.range-btn:active { transform: scale(.995); }
+.range-btn .rb-ico {
+  width: 36px; height: 36px; border-radius: 12px; flex: none;
+  display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-2);
+}
+.range-btn .rb-ico svg { width: 18px; height: 18px; }
+.range-btn .rb-body { flex: 1; min-width: 0; }
+.range-btn .rb-main {
+  display: block; font-size: 14.5px; font-weight: 750; letter-spacing: -.2px;
+  color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.range-btn .rb-sub { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.range-btn .rb-chev { flex: none; color: var(--faint); display: grid; place-items: center; transition: transform .16s ease; }
+.range-btn .rb-chev svg { width: 16px; height: 16px; }
+.range-btn[aria-expanded="true"] .rb-chev { transform: rotate(180deg); }
+
+.range-cal {
+  margin-top: 9px; padding: 11px 10px 9px; border-radius: 16px;
+  background: var(--surface); border: 1.5px solid var(--line-2); box-shadow: var(--shadow);
+}
+/* 캘린더 내부 별칭 — 폼 쪽 .chip/.input 규칙과 섞이지 않게 region 안에서 재정의 */
+.rc-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.rc-nav {
+  width: 34px; height: 34px; border-radius: 10px; flex: none; display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2);
+}
+.rc-nav:active { transform: scale(.95); }
+.rc-nav svg { width: 16px; height: 16px; }
+.rc-nav.next svg { transform: rotate(180deg); }
+.rc-title { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; }
+.rc-title select {
+  appearance: none; -webkit-appearance: none;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px;
+  padding: 6px 8px; font: inherit; font-size: 12.5px; font-weight: 750; color: var(--ink);
+  text-align: center; text-align-last: center;
+}
+.rc-title select:focus { outline: 2px solid var(--primary-2); outline-offset: 1px; }
+
+.rc-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
+.rc-dow { text-align: center; font-size: 10.5px; font-weight: 700; color: var(--muted); padding: 3px 0 5px; }
+.rc-dow.sun { color: var(--small); }
+.rc-day {
+  position: relative; height: 38px; padding: 0; border: 0; background: transparent;
+  font: inherit; font-size: 13px; font-weight: 550; color: var(--ink-2);
+  display: grid; place-items: center; border-radius: 0;
+}
+.rc-day .n {
+  position: relative; z-index: 2; width: 31px; height: 31px; border-radius: 50%;
+  display: grid; place-items: center; font-variant-numeric: tabular-nums;
+}
+.rc-day.sun { color: var(--small); }
+.rc-day.sat { color: var(--shared); }
+.rc-day.out { opacity: .38; }
+.rc-day.today .n { box-shadow: inset 0 0 0 1.5px var(--primary-2); }
+.rc-day.band { background: var(--primary-soft); }
+.rc-day.band.preview { background: color-mix(in srgb, var(--primary-soft) 62%, transparent); }
+.rc-day.at-start { border-radius: 10px 0 0 10px; }
+.rc-day.at-end { border-radius: 0 10px 10px 0; }
+.rc-day.at-start.at-end { border-radius: 10px; }
+.rc-day.edge .n { background: var(--primary); color: var(--on-primary); font-weight: 800; }
+.rc-day.pending .n { background: var(--primary); color: var(--on-primary); font-weight: 800; }
+.rc-day:active .n { transform: scale(.92); }
+
+.rc-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 7px; padding: 7px 3px 1px; border-top: 1px dashed var(--line);
+  font-size: 11.5px; color: var(--muted);
+}
+.rc-foot .rc-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-foot .rc-tools { display: flex; gap: 4px; flex: none; }
+.rc-foot button {
+  height: 28px; padding: 0 9px; border-radius: 8px; font: inherit; font-size: 11.5px; font-weight: 700;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2);
+}
+.rc-foot button:active { transform: scale(.96); }
+
+@media (max-width: 379px) {
+  .cover-pick .cp-thumb { width: 64px; height: 48px; }
+  .trip-card .tc-cover { height: 94px; margin: -14px -14px 12px; }
+}

@@ -41,7 +41,8 @@
     const cls = st === 'active' ? 'green' : st === 'upcoming' ? 'amber' : 'gray';
     const label = st === 'active' ? '여행 중' : st === 'upcoming' ? '예정' : st === 'ended' ? '종료' : '보관';
     const days = U.daysInclusive(t.startDate, t.endDate);
-    return '<a class="trip-card" href="#/travel/' + t.id + '" data-trip="' + t.id + '">' +
+    return '<a class="trip-card' + (t.coverImage ? ' has-cover' : '') + '" href="#/travel/' + t.id + '" data-trip="' + t.id + '">' +
+      (t.coverImage ? '<div class="tc-cover"><img src="' + U.esc(t.coverImage) + '" alt="" loading="lazy"></div>' : '') +
       '<div class="tc-top"><div class="tc-name">' + U.esc(t.name) + '</div><span class="badge ' + cls + '">' + label + '</span></div>' +
       '<div class="tc-meta">' + (t.country ? '<span>' + U.esc(t.country) + '</span><span class="sep">·</span>' : '') +
       '<span>' + U.fmtDateShort(t.startDate) + ' – ' + U.fmtDateShort(t.endDate) + '</span><span class="sep">·</span><span>' + days + '일</span></div>' +

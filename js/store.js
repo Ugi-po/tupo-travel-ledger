@@ -133,6 +133,7 @@
       startDate: data.startDate || U.todayISO(),
       endDate: data.endDate || data.startDate || U.todayISO(),
       archived: data.archived ? 1 : 0,
+      coverImage: data.coverImage || null,
       fxCurrency: fx.fxCurrency,
       fxRate: fx.fxRate,
       fxUnit: fx.fxUnit,
