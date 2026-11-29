@@ -1,0 +1,324 @@
+/* 여행 대시보드 · 일자별 지출 목록 · 내보내기 */
+(function () {
+  'use strict';
+
+  /* 지출 목록 화면의 필터 상태(통계에서 카테고리로 이동할 때 사용) */
+  const listState = { travelId: null, filter: 'all', categoryId: null };
+  window.ExpenseListState = listState;
+
+  function payerText(e) { return e.payer || '공동 비용'; }
+
+  function expenseItem(e, opts) {
+    opts = opts || {};
+    const cat = e.categoryId ? Store.category(e.categoryId) : null;
+    const catName = cat ? cat.name : (e.categoryName || '기타');
+    const subParts = ['<span>' + U.esc(catName) + '</span>'];
+    const detail = e.place || e.memo || '';
+    if (detail) subParts.push('<span>' + U.esc(detail) + '</span>');
+    subParts.push('<span>' + U.esc(payerText(e)) + '</span>');
+    const right = e.krwConfirmed
+      ? '<div class="exp-krw">' + U.fmtKrw(e.krwAmount) + '</div>'
+      : '<div class="exp-krw unconf">원화 미확정</div>';
+    const local = e.currency === 'KRW' ? '' : '<div class="exp-local">' + U.fmtLocal(e.localAmount, e.currency) + '</div>';
+    const deletedTag = e.deleted ? '<span class="badge gray">삭제됨</span>' : '';
+    const preTag = e.payer === '사전 결제' ? UI.payerPill(e.payer) : '';
+    return '<button class="exp-item ' + (e.deleted ? 'deleted' : '') + '" data-exp="' + e.id + '"' + (opts.disabled ? ' disabled' : '') + '>' +
+      UI.catIcon(catName) +
+      '<div class="exp-mid">' +
+      '<div class="exp-title"><span class="tt">' + U.esc(e.title) + '</span>' + preTag + deletedTag + '</div>' +
+      '<div class="exp-sub">' + subParts.join('<span class="sep">·</span>') + '</div>' +
+      '</div>' +
+      '<div class="exp-right">' + right + local + '</div></button>';
+  }
+
+  function dayHead(g) {
+    if (g.type === 'prep') {
+      return '<div class="day-head"><span class="di">' + UI.icon('suitcase') + '</span><span>사전 준비</span>' +
+        '<span class="d-day">여행 전</span><span class="d-sum">' + U.fmtKrw(g.krw) + '</span></div>';
+    }
+    return '<div class="day-head"><span class="di">' + UI.icon('calendar') + '</span><span>' + U.fmtDayLong(g.date) + '</span>' +
+      '<span class="d-day">' + g.dayIndex + '일차</span><span class="d-sum">' + U.fmtKrw(g.krw) + '</span></div>';
+  }
+
+  function dayGroupsHtml(t, filtered) {
+    const groups = Store.groupByDay(t.id, filtered);
+    if (!groups.length) {
+      return '<div class="empty"><div class="emoji">🧾</div><div class="et">해당하는 지출이 없어요</div>' +
+        '<div class="es">다른 일차나 카테고리를 선택해 보세요.</div></div>';
+    }
+    return groups.map((g) =>
+      '<div class="day-block" data-group="' + g.key + '">' + dayHead(g) +
+      '<div class="exp-list">' + g.items.map((e) => expenseItem(e)).join('') + '</div></div>').join('');
+  }
+
+  function recentHtml(travelId, limit) {
+    const list = Store.expensesOf(travelId).slice(0, limit || 5);
+    if (!list.length) return '';
+    return '<div class="exp-list">' + list.map((e) => expenseItem(e)).join('') + '</div>';
+  }
+
+  /* ---------------- 여행 대시보드 ---------------- */
+  UI.route('/travel/:id', function (p) {
+    const t = Store.travel(p.id);
+    if (!t) return null;
+    if (Store.setting('lastTravelId') !== t.id) {
+      Store.saveSettings({ lastTravelId: t.id }).catch(function () {});
+    }
+    const s = Store.summary(t.id);
+    const st = Store.travelStatus(t);
+    const statusLabel = st === 'active' ? '여행 중' : st === 'upcoming' ? '예정' : st === 'ended' ? '종료' : '보관함';
+    const maxPayer = Math.max(s.byPayer['빅포'], s.byPayer['소포'], s.byPayer['공동 비용'], 1);
+
+    let html = '';
+    html += '<div class="hero">' +
+      '<div class="hero-top"><div class="hero-name">' + U.esc(t.name) + '</div>' +
+      '<span class="status-chip ' + st + '"><span class="dot"></span>' + statusLabel + '</span></div>' +
+      '<div class="hero-meta">' + (t.country ? U.esc(t.country) + ' · ' : '') + U.fmtDateShort(t.startDate) + ' – ' + U.fmtDateShort(t.endDate) + ' · ' + s.tripDays + '일</div>' +
+      '<div class="hero-total-label">총 지출</div>' +
+      '<div class="hero-total">' + U.fmtKrw(s.totalKrw) + '</div>' +
+      '<div class="hero-sub">사전 결제 포함 · 지출 ' + s.expenseCount + '건</div>' +
+      '<div class="hero-actions"><a class="btn white" href="#/travel/' + t.id + '/new">' + UI.icon('plus', 'i') + '지출 등록</a>' +
+      '<a class="btn primary" href="#/travel/' + t.id + '/expenses">' + UI.icon('list', 'i') + '지출 목록</a></div>' +
+      '</div>';
+
+    if (s.unconfirmedCount) {
+      html += '<a class="banner mt12" href="#/travel/' + t.id + '/unconfirmed" style="text-decoration:none;display:flex">' +
+        '<span class="ii">' + UI.icon('alert') + '</span>' +
+        '<div class="bt"><div class="b1">원화 미확정 ' + s.unconfirmedCount + '건</div><div class="b2">원화 금액을 입력하면 자동으로 확정됩니다</div></div>' +
+        '<span class="badge amber">입력하기</span></a>';
+    }
+
+    // 결제 주체별 (통계 하단과 동일한 집계 유지)
+    html += '<div class="section"><div class="section-head"><h2>결제 주체별</h2><span class="sub">원화 확정 기준</span></div>' +
+      '<div class="card pad">' +
+      ['빅포', '소포', '공동 비용'].map((p) => {
+        const key = U.PAYER_KEYS[p];
+        const v = s.byPayer[p] || 0;
+        return '<div class="bar-row"><div class="br-top"><div class="br-name"><span class="dot" style="background:var(--' + key + ')"></span>' + p + '</div>' +
+          '<div class="br-val">' + U.fmtKrw(v) + '<span class="pct">' + (s.tripKrw ? Math.round(v / s.tripKrw * 100) : 0) + '%</span></div></div>' +
+          '<div class="bar-track"><div class="bar-fill ' + key + '" style="width:' + (v / maxPayer * 100).toFixed(1) + '%"></div></div></div>';
+      }).join('') +
+      '<div class="bar-row" style="margin-top:4px;padding-top:14px;border-top:1px dashed var(--line)"><div class="br-top"><div class="br-name"><span class="dot" style="background:var(--pre)"></span>사전 결제 <span class="badge amber" style="margin-left:2px">정산 제외</span></div>' +
+      '<div class="br-val">' + U.fmtKrw(s.preKrw) + '</div></div>' +
+      '<div class="bar-track"><div class="bar-fill pre" style="width:' + (s.preKrw ? 100 : 0) + '%"></div></div></div>' +
+      '<div class="help" style="margin-top:10px">빅포 + 소포 + 공동 비용 = 여행 중 지출. 사전 결제는 총지출에만 더해집니다.</div>' +
+      '</div></div>';
+
+    // 최근 지출
+    html += '<div class="section"><div class="section-head"><h2>최근 지출</h2><a class="link" href="#/travel/' + t.id + '/expenses">전체 ' + s.expenseCount + '건</a></div>';
+    if (s.expenseCount) html += recentHtml(t.id, 5);
+    else html += '<div class="card pad">' + UI.emptyState('🧾', '기록된 지출이 없어요', '여행 중 현지 통화와 금액만 빠르게 입력해 보세요.', '<a class="btn primary" href="#/travel/' + t.id + '/new">첫 지출 기록</a>') + '</div>';
+    html += '</div>';
+
+    // 바로가기
+    html += '<div class="section"><div class="section-head"><h2>바로가기</h2></div><div class="menu-grid">' +
+      '<a class="menu-tile" href="#/travel/' + t.id + '/stats"><span class="mi">' + UI.icon('donut') + '</span><span class="mt">통계 · 대시보드</span><span class="ms">카테고리 · 날짜 · 카드</span></a>' +
+      '<a class="menu-tile" href="#/travel/' + t.id + '/categories"><span class="mi">' + UI.icon('tag') + '</span><span class="mt">카테고리 관리</span><span class="ms">' + Store.categoriesOf(t.id).length + '개 · 순서 변경</span></a>' +
+      '<a class="menu-tile" href="#/cards"><span class="mi">' + UI.icon('card') + '</span><span class="mt">카드 관리</span><span class="ms">' + Store.sortedCards().length + '개 등록됨</span></a>' +
+      '<a class="menu-tile" href="#/travel/' + t.id + '/unconfirmed"><span class="mi">' + UI.icon('cash') + '</span><span class="mt">원화 미확정</span><span class="ms">' + s.unconfirmedCount + '건</span></a>' +
+      '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행 일괄 등록</span></a>' +
+      '<button class="menu-tile" data-act="export"><span class="mi">' + UI.icon('download') + '</span><span class="mt">내보내기</span><span class="ms">CSV · XLSX</span></button>' +
+      '<a class="menu-tile" href="#/trash"><span class="mi">' + UI.icon('trash') + '</span><span class="mt">휴지통</span><span class="ms">복구 · 영구 삭제</span></a>' +
+      '<a class="menu-tile" href="#/travel/' + t.id + '/edit"><span class="mi">' + UI.icon('edit') + '</span><span class="mt">여행 정보 수정</span><span class="ms">이름 · 기간 · 국가</span></a>' +
+      '</div></div>';
+
+    return {
+      title: t.name,
+      sub: (t.country ? t.country + ' · ' : '') + U.fmtDateShort(t.startDate) + ' – ' + U.fmtDateShort(t.endDate),
+      tab: 'home',
+      backTo: '#/home',
+      html: html,
+      actions: '<button class="icon-btn" data-act="menu" aria-label="여행 메뉴">' + UI.icon('more') + '</button>',
+      mount: function (el) {
+        const exportBtn = el.querySelector('[data-act="export"]');
+        if (exportBtn) exportBtn.onclick = () => openExport(t);
+        const menuBtn = document.querySelector('#appbar [data-act="menu"]');
+        if (menuBtn) menuBtn.onclick = () => openTravelMenu(t);
+        el.querySelectorAll('[data-exp]').forEach((b) => {
+          b.onclick = () => UI.go('#/travel/' + t.id + '/edit/' + b.getAttribute('data-exp'));
+        });
+      }
+    };
+  });
+
+  function openTravelMenu(t) {
+    const isArchived = !!t.archived;
+    const body = '<div class="grip"></div><h3>' + U.esc(t.name) + '</h3><div class="sheet-sub">여행 관리</div>' +
+      '<div class="list">' +
+      '<a class="list-row" href="#/travel/' + t.id + '/edit"><div class="lr-main"><div class="lr-title">' + UI.icon('edit', 'i') + ' 여행 정보 수정</div></div><span class="chev">' + UI.icon('chev') + '</span></a>' +
+      '<button class="list-row" data-act="archive"><div class="lr-main"><div class="lr-title">' + UI.icon('archive', 'i') + ' ' + (isArchived ? '보관함에서 꺼내기' : '보관함으로 이동') + '</div><div class="lr-sub">' + (isArchived ? '다시 여행 목록에 표시합니다' : '과거 여행은 보관함에 정리하고 그대로 조회할 수 있습니다') + '</div></div></button>' +
+      '<button class="list-row" data-act="xlsx"><div class="lr-main"><div class="lr-title">' + UI.icon('download', 'i') + ' 엑셀(XLSX) 내보내기</div></div></button>' +
+      '<button class="list-row" data-act="csv"><div class="lr-main"><div class="lr-title">' + UI.icon('download', 'i') + ' CSV 내보내기</div></div></button>' +
+      '<a class="list-row" href="#/travel/' + t.id + '/categories"><div class="lr-main"><div class="lr-title">' + UI.icon('tag', 'i') + ' 카테고리 관리</div></div><span class="chev">' + UI.icon('chev') + '</span></a>' +
+      '</div>' +
+      '<div class="sheet-actions"><button class="btn ghost" data-x="close">닫기</button></div>';
+    const { root } = UI.overlay(body);
+    root.querySelector('[data-x="close"]').onclick = UI.closeOverlay;
+    root.querySelector('[data-act="archive"]').onclick = async () => {
+      UI.closeOverlay();
+      const ok = await UI.confirm({
+        title: isArchived ? '보관함에서 꺼낼까요?' : '보관함으로 옮길까요?',
+        message: isArchived ? '여행 목록에 다시 표시됩니다.' : '지출·통계·내보내기는 그대로 유지되며, 언제든 다시 꺼낼 수 있습니다.',
+        confirmText: isArchived ? '꺼내기' : '보관하기'
+      });
+      if (!ok) return;
+      await Store.setArchived(t.id, !isArchived);
+      UI.toast(isArchived ? '보관함에서 꺼냈어요.' : '보관함으로 옮겼어요.', 'ok');
+      UI.go(isArchived ? '#/travel/' + t.id : '#/home');
+    };
+    root.querySelector('[data-act="xlsx"]').onclick = () => { UI.closeOverlay(); LedgerIO.exportTravel(t.id, 'xlsx'); };
+    root.querySelector('[data-act="csv"]').onclick = () => { UI.closeOverlay(); LedgerIO.exportTravel(t.id, 'csv'); };
+  }
+
+  function openExport(t) {
+    const body = '<div class="grip"></div><h3>내보내기</h3><div class="sheet-sub">' + U.esc(t.name) + '의 지출 내역을 파일로 저장합니다.</div>' +
+      '<div class="list">' +
+      '<button class="list-row" data-act="xlsx"><div class="lr-main"><div class="lr-title">엑셀 파일 (.xlsx)</div><div class="lr-sub">표 서식으로 저장 · 엑셀에서 바로 열기</div></div><span class="chev">' + UI.icon('download') + '</span></button>' +
+      '<button class="list-row" data-act="csv"><div class="lr-main"><div class="lr-title">CSV 파일 (.csv)</div><div class="lr-sub">UTF-8 BOM · 다른 앱에서도 호환</div></div><span class="chev">' + UI.icon('download') + '</span></button>' +
+      '</div>' +
+      '<div class="info-box mt16"><span class="ii">' + UI.icon('alert') + '</span><div>과거·보관된 여행도 똑같이 내보낼 수 있습니다. JSON 전체 백업은 <b>더보기 → 백업·복원</b>에서 받으세요.</div></div>' +
+      '<div class="sheet-actions"><button class="btn ghost" data-x="close">닫기</button></div>';
+    const { root } = UI.overlay(body);
+    root.querySelector('[data-x="close"]').onclick = UI.closeOverlay;
+    root.querySelector('[data-act="xlsx"]').onclick = () => { UI.closeOverlay(); LedgerIO.exportTravel(t.id, 'xlsx'); };
+    root.querySelector('[data-act="csv"]').onclick = () => { UI.closeOverlay(); LedgerIO.exportTravel(t.id, 'csv'); };
+  }
+
+  /* ---------------- 일자별 지출 목록 ---------------- */
+  UI.route('/travel/:id/expenses', function (p) {
+    const t = Store.travel(p.id);
+    if (!t) return null;
+    if (listState.travelId !== t.id) {
+      listState.travelId = t.id;
+      listState.filter = 'all';
+      listState.categoryId = null;
+    }
+
+    const base = Store.expensesOf(t.id);
+    const cats = Store.categoriesOf(t.id);
+    const catOptions = ['<option value="">모든 카테고리</option>'].concat(
+      cats.map((c) => '<option value="' + c.id + '"' + (listState.categoryId === c.id ? ' selected' : '') + '>' + U.esc(c.name) + '</option>')
+    ).concat(
+      Array.from(new Set(base.filter((e) => !e.categoryId || !cats.some((c) => c.id === e.categoryId)).map((e) => e.categoryName || '기타')))
+        .map((n) => '<option value="name:' + U.esc(n) + '"' + (listState.categoryId === 'name:' + n ? ' selected' : '') + '>' + U.esc(n) + ' (삭제됨)</option>')
+    ).join('');
+
+    const byCat = base.filter((e) => {
+      if (!listState.categoryId) return true;
+      if (listState.categoryId.indexOf('name:') === 0) return (e.categoryName || '기타') === listState.categoryId.slice(5);
+      return e.categoryId === listState.categoryId;
+    });
+    const groupsAll = Store.groupByDay(t.id, byCat);
+    const counts = {};
+    groupsAll.forEach((g) => { counts[g.key] = g.count; });
+
+    let shown = groupsAll;
+    if (listState.filter !== 'all') shown = groupsAll.filter((g) => g.key === listState.filter);
+    if (listState.filter !== 'all' && !groupsAll.some((g) => g.key === listState.filter)) listState.filter = 'all';
+
+    const chips = [{ key: 'all', label: '전체', n: byCat.length }].concat(
+      groupsAll.map((g) => ({ key: g.key, label: g.type === 'prep' ? '사전 준비' : g.dayIndex + '일차', n: g.count }))
+    );
+
+    const total = byCat.reduce((a, e) => a + (e.krwConfirmed ? Number(e.krwAmount) || 0 : 0), 0);
+
+    let html = '<div class="card" style="padding-bottom:6px">' +
+      '<div class="list-head"><h2>일자별 지출</h2>' +
+      '<select class="select select-sm" id="cat-filter" aria-label="카테고리 선택">' + catOptions + '</select></div>' +
+      '<div class="filter-bar"><div class="chips">' +
+      chips.map((c) => '<button class="chip ' + (listState.filter === c.key ? 'on' : '') + '" data-filter="' + c.key + '">' + c.label +
+        '<span class="cnt">' + c.n + '</span></button>').join('') +
+      '</div></div>' +
+      '<div style="padding:0 16px 12px">' +
+      (shown.length ? shown.map((g) =>
+        '<div class="day-block" data-group="' + g.key + '">' + dayHead(g) +
+        '<div class="exp-list">' + g.items.map((e) => expenseItem(e)).join('') + '</div></div>').join('')
+        : '<div class="empty" style="padding:28px 8px"><div class="emoji">🧾</div><div class="et">' +
+          (base.length ? '해당하는 지출이 없어요' : '지출이 없어요') + '</div><div class="es">' +
+          (base.length ? '다른 일차나 카테고리를 선택해 보세요.' : '여행 중 지출을 기록하면 일자별로 정리됩니다.') + '</div>' +
+          (base.length ? '' : '<div class="mt16"><a class="btn primary" href="#/travel/' + t.id + '/new">지출 등록</a></div>') + '</div>') +
+      (byCat.length ? '<div class="list-total">목록 합계(원화 확정) ' + U.fmtKrw(total) + ' · ' + byCat.length + '건</div>' : '') +
+      '</div></div>';
+
+    return {
+      title: '지출 목록',
+      sub: t.name,
+      tab: 'expenses',
+      backTo: '#/travel/' + t.id,
+      html: html,
+      actions: '<a class="icon-btn" href="#/travel/' + t.id + '/new" aria-label="지출 등록">' + UI.icon('plus') + '</a>',
+      mount: function (el) {
+        el.querySelectorAll('[data-filter]').forEach((b) => {
+          b.onclick = () => { listState.filter = b.getAttribute('data-filter'); UI.render(); };
+        });
+        const catSel = el.querySelector('#cat-filter');
+        if (catSel) catSel.onchange = () => { listState.categoryId = catSel.value || null; listState.filter = 'all'; UI.render(); };
+        el.querySelectorAll('[data-exp]').forEach((b) => {
+          b.onclick = () => UI.go('#/travel/' + t.id + '/edit/' + b.getAttribute('data-exp'));
+        });
+      }
+    };
+  });
+
+  /* ---------------- 파일 내보내기 ---------------- */
+  const LedgerIO = {
+    exportTravel: function (travelId, format) {
+      const t = Store.travel(travelId);
+      if (!t) { UI.toast('여행을 찾을 수 없습니다.', 'err'); return; }
+      const rows = Store.exportRows(travelId);
+      if (rows.length <= 1) { UI.toast('내보낼 지출이 없습니다.', 'err'); return; }
+      const stamp = U.todayISO();
+      const base = U.safeFileName(t.name) + '_지출내역_' + stamp;
+      try {
+        if (format === 'csv') {
+          U.downloadBlob(Spreadsheet.buildCsv(rows), base + '.csv');
+        } else {
+          const blob = Spreadsheet.buildXlsx([{
+            name: U.safeFileName(t.name).slice(0, 28) || '지출내역',
+            rows: rows,
+            widths: [18, 17, 16, 22, 12, 10, 12, 12, 12, 11, 10, 14, 24]
+          }]);
+          U.downloadBlob(blob, base + '.xlsx');
+        }
+        UI.toast((format === 'csv' ? 'CSV' : '엑셀') + ' 파일을 저장했어요.', 'ok');
+      } catch (e) {
+        UI.toast('내보내기 실패: ' + e.message, 'err');
+      }
+    },
+    template: function (format) {
+      const rows = Store.templateRows();
+      try {
+        if (format === 'csv') {
+          U.downloadBlob(Spreadsheet.buildCsv(rows), '투포_업로드양식.csv');
+        } else {
+          const blob = Spreadsheet.buildXlsx([
+            { name: '지출내역', rows: rows, widths: [18, 17, 16, 22, 12, 10, 12, 12, 12, 11, 10, 14, 24] },
+            {
+              name: '작성안내',
+              rows: [
+                ['투포 여행 가계부 — 업로드 양식 안내'],
+                [''],
+                ['1. 첫 줄(헤더)은 그대로 두고 2번째 줄부터 지출을 입력하세요.'],
+                ['2. 날짜는 2026-10-02 또는 2026-10-02 12:30 형식으로 입력합니다. 시간은 생략해도 됩니다.'],
+                ['3. 현지 통화는 JPY, USD, EUR, TWD, THB, VND, GBP, CNY, AUD, KRW 등을 사용합니다.'],
+                ['4. 원화 금액을 비워 두면 "원화 미확정"으로 저장됩니다.'],
+                ['5. 결제 주체는 빅포, 소포, 공동 비용, 사전 결제 중 하나입니다.'],
+                ['6. 결제 수단은 카드 또는 현금입니다. 카드명을 적으면 카드가 없을 때 자동 등록할 수 있습니다.'],
+                ['7. 카테고리가 없으면 자동 등록하거나 기존 카테고리에 매칭할 수 있습니다.'],
+                ['8. 여행명을 비우면 가져오기 화면에서 선택한 여행으로 들어갑니다.']
+              ],
+              widths: [90]
+            }
+          ]);
+          U.downloadBlob(blob, '투포_업로드양식.xlsx');
+        }
+        UI.toast('양식을 저장했어요.', 'ok');
+      } catch (e) {
+        UI.toast('양식 생성 실패: ' + e.message, 'err');
+      }
+    }
+  };
+
+  window.LedgerIO = LedgerIO;
+  window.ExpenseItem = { html: expenseItem, catGlyph: UI.catGlyph, dayHead: dayHead, dayGroupsHtml: dayGroupsHtml };
+})();

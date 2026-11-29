@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>투포 여행 가계부</title>
+<meta name="description" content="빅포와 소포의 여행 지출을 한 대의 아이폰·아이패드에서 관리하는 오프라인 여행 가계부">
+<meta name="theme-color" id="meta-theme" content="#F6F4EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="투포 가계부">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<script>
+/* 첫 페인트 전에 시스템 설정으로 테마를 정한다(저장된 설정은 부팅 후 적용). */
+(function () {
+  try {
+    var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  } catch (e) { /* noop */ }
+})();
+</script>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.2 12 3l9 7.2"/><path d="M5.5 9.4V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.4"/><path d="M9.5 21v-6.5h5V21"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></symbol>
+  <symbol id="i-donut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M14.5 2.5A9 9 0 0 1 21.5 9.5H14.5z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l.8 13h9.4l.8-13"/><path d="M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13.5 5.5l4 4"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 13.3 13 20.8a2 2 0 0 1-2.8 0L3.2 13.8V3.2h10.6l6.7 6.7a2 2 0 0 1 0 3.4z"/><circle cx="8" cy="8" r="1.6"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 12h.01M18 12h.01"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.36 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 22 20H2z"/><path d="M12 9v5"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.66 3.58 3 8 3s8-1.34 8-3v-13"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.4 8-8 9-4.6-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-plus-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4.5" rx="1.5"/><path d="M4.5 8.5V20h15V8.5"/><path d="M9.5 12.5h5"/></symbol>
+  <symbol id="i-restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5V10h5.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-suitcase" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7.5" width="18" height="12.5" rx="3"/><path d="M8.5 7.5V4.8A1.8 1.8 0 0 1 10.3 3h3.4a1.8 1.8 0 0 1 1.8 1.8v2.7"/><path d="M9.5 12v4M14.5 12v4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+
+  <!-- 카테고리 라인 아이콘 (단색 · stroke 1.75 · 둥근 끝/연결 · fill none) -->
+  <symbol id="i-cat-plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8c.8 0 1.45.8 1.45 1.9v5l6.6 3.7v1.95l-6.6-1.9v3.85l2.15 1.55v1.75L12 19.75l-3.6.85v-1.75l2.15-1.55V13.45l-6.6 1.9V13.4l6.6-3.7v-5c0-1.1.65-1.9 1.45-1.9Z"/></symbol>
+  <symbol id="i-cat-bed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 19.6V5.2"/><path d="M3.2 9h15.9a2.3 2.3 0 0 1 2.3 2.3v8.3"/><path d="M3.2 17.2h18.2"/><path d="M6.5 9V7.3c0-.75.6-1.35 1.35-1.35h2.4c.75 0 1.35.6 1.35 1.35V9"/></symbol>
+  <symbol id="i-cat-food" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 2.9v6.3a2.2 2.2 0 0 0 2.2 2.2h3.2a2.2 2.2 0 0 0 2.2-2.2V2.9"/><path d="M7.3 2.9v18.2"/><path d="M20.6 15.1V3.1a4.9 4.9 0 0 0-4.9 4.9v5.2c0 1 .9 1.9 1.9 1.9h3Z"/><path d="M20.6 15.1v6"/></symbol>
+  <symbol id="i-cat-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 16.9v-3.2c0-.5.16-1 .46-1.4L6.3 9.6c.42-.6 1.1-.95 1.8-.95h7.8c.7 0 1.4.35 1.8.95l1.65 2.7c.3.4.46.9.46 1.4v3.2"/><path d="M4.2 13.3h15.6"/><circle cx="7.6" cy="17" r="1.85"/><circle cx="16.4" cy="17" r="1.85"/></symbol>
+  <symbol id="i-cat-fuel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.7h12"/><path d="M4.2 9.1h9.6"/><path d="M13.8 20.7V4.4a1.9 1.9 0 0 0-1.9-1.9H6.1a1.9 1.9 0 0 0-1.9 1.9v16.3"/><path d="M13.8 13.1h2a1.9 1.9 0 0 1 1.9 1.9v2a1.9 1.9 0 0 0 3.8 0V9.5a1.9 1.9 0 0 0-.56-1.35l-3.6-3.6"/></symbol>
+  <symbol id="i-cat-parking" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.4" y="3.4" width="17.2" height="17.2" rx="5"/><path d="M9.8 16.8V7.3h3a2.9 2.9 0 0 1 0 5.8H9.8"/></symbol>
+  <symbol id="i-cat-toll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.4 3.2 3.8 20.8"/><path d="M15.6 3.2 20.2 20.8"/><path d="M12 4.8v3"/><path d="M12 10.5v3"/><path d="M12 16.2v3"/></symbol>
+  <symbol id="i-cat-transit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4.4" y="3.2" width="15.2" height="14" rx="3.6"/><path d="M4.4 10.6h15.2"/><path d="M12 3.2v7.4"/><path d="M8.3 17.2 6.3 20.8"/><path d="M15.7 17.2l2 3.6"/></symbol>
+  <symbol id="i-cat-shopping" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8.2h12l1.1 10.8a1.7 1.7 0 0 1-1.7 1.9H6.6a1.7 1.7 0 0 1-1.7-1.9L6 8.2Z"/><path d="M9 8.2V6.4a3 3 0 0 1 6 0v1.8"/></symbol>
+  <symbol id="i-cat-gift" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.6" y="8.4" width="16.8" height="4.2" rx="1.4"/><path d="M5.4 12.6v6.1a1.9 1.9 0 0 0 1.9 1.9h9.4a1.9 1.9 0 0 0 1.9-1.9v-6.1"/><path d="M12 8.4v12.2"/><path d="M12 8.4C10.4 8.4 8.2 7.9 8.2 6.2a1.9 1.9 0 0 1 3.4-1.1L12 8.4Z"/><path d="M12 8.4c1.6 0 3.8-.5 3.8-2.2a1.9 1.9 0 0 0-3.4-1.1L12 8.4Z"/></symbol>
+  <symbol id="i-cat-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 4.1 3.6 6.2v13.7l5.6-2.1 5.6 2.1 5.6-2.1V4.1l-5.6 2.1Z"/><path d="M9.2 4.1v13.7"/><path d="M14.8 6.2v13.7"/></symbol>
+  <symbol id="i-cat-cash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2.6" y="6.2" width="18.8" height="11.6" rx="2.6"/><circle cx="12" cy="12" r="2.7"/><path d="M6.2 12h.01"/><path d="M17.8 12h.01"/></symbol>
+  <symbol id="i-cat-receipt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.2 3.4h11.6v17.2l-1.9-1.2-1.9 1.2-1.9-1.2-1.9 1.2-1.9-1.2-1.9 1.2Z"/><path d="M9.1 8.4h5.8"/><path d="M9.1 12h5.8"/></symbol>
+  <symbol id="i-cat-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20.3 13.4 13 20.7a2 2 0 0 1-2.8 0l-7-7V3.3h10.4l6.7 6.7a2 2 0 0 1 0 3.4Z"/><circle cx="7.7" cy="7.7" r="1.4"/></symbol>
+</svg>
+
+<div class="app" id="app">
+  <nav class="sidebar" id="sidebar" aria-label="주요 메뉴"></nav>
+  <div class="main">
+    <header class="appbar" id="appbar"></header>
+    <main class="view" id="view"><div class="view-inner"><div class="empty"><div class="emoji">💰</div><div class="et">불러오는 중…</div></div></div></main>
+    <nav class="tabbar" id="tabbar"></nav>
+  </div>
+</div>
+<div class="toast-wrap" id="toast-wrap"></div>
+<div id="overlay-root"></div>
+
+<script src="js/db.js"></script>
+<script src="js/util.js"></script>
+<script src="js/xlsx.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/screens-home.js"></script>
+<script src="js/screens-travels.js"></script>
+<script src="js/screens-travel.js"></script>
+<script src="js/screens-form.js"></script>
+<script src="js/screens-stats.js"></script>
+<script src="js/screens-manage.js"></script>
+<script src="js/screens-import.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

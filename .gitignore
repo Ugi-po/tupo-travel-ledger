@@ -1,0 +1,7 @@
+# 테스트·임시 산출물 (저장소에 올리지 않음)
+tests/
+preview/
+__pycache__/
+*.pyc
+TEST_REPORT.md
+.DS_Store
