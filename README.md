@@ -47,7 +47,7 @@ tupo-travel-ledger/
 ├─ manifest.webmanifest       PWA 매니페스트 (크림 테마, 회전 허용)
 ├─ sw.js                      Service Worker (앱 셸 프리캐시 + 오프라인 폴백)
 ├─ css/app.css                디자인 토큰(라이트/다크) · 아이폰 · 아이패드 · 데스크톱 반응형
-├─ icons/                     앱 아이콘 (180/192/512/maskable, 버터옐로우·차콜)
+├─ icons/                     앱 아이콘 (180/192/512/maskable — 투포 일러스트, 크림 배경)
 ├─ js/
 │  ├─ db.js                   IndexedDB 래퍼 (버전·트랜잭션)
 │  ├─ util.js                 통화·날짜·금액·카테고리 색·파일 유틸
