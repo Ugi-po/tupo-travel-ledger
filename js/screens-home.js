@@ -29,7 +29,6 @@
     const archived = travels.filter((t) => t.archived);
     const g = Store.globalStats();
     const bs = UI.backupStatusLine();
-    const theme = UI.applyTheme();
 
     let html = '';
 
@@ -97,7 +96,7 @@
       '<a class="menu-tile" href="#/settings"><span class="mi">' + UI.icon('settings') + '</span><span class="mt">설정</span><span class="ms">테마 · 기본값</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.1 · 서버 없이 이 기기에만 저장됩니다</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.2 · 서버 없이 이 기기에만 저장됩니다</div>';
 
     return {
       title: '투포 여행 가계부',
@@ -105,12 +104,7 @@
       brand: true,
       tab: 'home',
       html: html,
-      actions: '<a class="icon-btn" href="#/travels" aria-label="여행 목록">' + UI.icon('suitcase') + '</a>' +
-        '<button class="icon-btn" data-act="theme" aria-label="테마 바꾸기">' + UI.icon(theme === 'dark' ? 'sun' : 'moon') + '</button>',
-      mount: function () {
-        const btn = document.querySelector('#appbar [data-act="theme"]');
-        if (btn) btn.onclick = () => UI.setTheme(theme === 'dark' ? 'light' : 'dark');
-      }
+      actions: '<a class="icon-btn" href="#/travels" aria-label="여행 목록">' + UI.icon('suitcase') + '</a>'
     };
   });
 
@@ -134,7 +128,7 @@
       '<div><div class="help" style="margin:0 0 5px">종료일</div><input class="input" id="tf-end" type="date" value="' + U.esc(end) + '" required></div></div>' +
       '<div class="help">여행 시작일 전에 쓴 지출은 지출 목록에서 <b>사전 준비</b>로 모입니다.</div></div>' +
       '</div>' +
-      (isNew ? '<div class="info-box mt16"><span class="ii">' + UI.icon('tag') + '</span><div>여행을 만들면 기본 카테고리 <b>13개</b>(비행기·숙박·식비·렌트카·주유·주차·톨비·교통·쇼핑·기념품·관광·현금·기타)가 자동으로 등록됩니다.</div></div>' : '') +
+      (isNew ? '<div class="info-box mt16"><span class="ii">' + UI.icon('tag') + '</span><div>여행을 만들면 기본 카테고리 <b>13개</b>(식비·관광·교통·기념품·쇼핑·렌트카·주유·주차·톨비·현금·기타·비행기·숙박)가 자동으로 등록됩니다.</div></div>' : '') +
       '<div class="form-sticky"><button type="button" class="btn ghost" data-act="cancel">취소</button>' +
       '<button type="submit" class="btn primary save">' + (isNew ? '여행 만들기' : '저장') + '</button></div>' +
       '</form>';

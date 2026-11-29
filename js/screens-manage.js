@@ -520,7 +520,7 @@
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.1.0 · 오프라인 우선 PWA · 서버 없음</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.2.0 · 오프라인 우선 PWA · 서버 없음</div>';
 
     return {
       title: '앱 설정',

@@ -302,6 +302,7 @@
     ];
   }
 
+  /* 하단 독 — 리퀴드 글래스 캡슐(4탭) + 분리된 원형 + 버튼 */
   function tabbarHtml(active) {
     const tid = currentTravelId();
     const expHref = tid ? '#/travel/' + tid + '/expenses' : '#/travel/new';
@@ -310,16 +311,16 @@
     const items = [
       { key: 'home', href: '#/home', icon: 'home', label: '홈' },
       { key: 'expenses', href: expHref, icon: 'list', label: '지출' },
-      { key: 'add', href: addHref, icon: 'plus', label: '추가', center: true },
       { key: 'stats', href: statHref, icon: 'chart', label: '통계' },
       { key: 'more', href: '#/more', icon: 'more', label: '더보기' }
     ];
-    return items.map((it) => {
-      if (it.center) {
-        return '<a class="tab center" href="' + it.href + '" aria-label="지출 추가"><span class="add-fab">' + icon('plus') + '</span></a>';
-      }
-      return '<a class="tab ' + (active === it.key ? 'active' : '') + '" href="' + it.href + '">' + icon(it.icon) + '<span>' + it.label + '</span></a>';
-    }).join('');
+    return '<div class="tab-dock">' +
+      '<div class="tab-pill">' +
+      items.map((it) => '<a class="tab' + (active === it.key ? ' active' : '') + '" href="' + it.href + '"' +
+        (active === it.key ? ' aria-current="page"' : '') + '>' + icon(it.icon) + '<span>' + it.label + '</span></a>').join('') +
+      '</div>' +
+      '<a class="tab add" href="' + addHref + '" aria-label="지출 추가">' + icon('plus') + '</a>' +
+      '</div>';
   }
 
   function renderSidebar(active) {

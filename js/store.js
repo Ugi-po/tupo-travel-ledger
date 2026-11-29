@@ -2,7 +2,7 @@
 (function (global) {
   'use strict';
 
-  const DEFAULT_CATEGORIES = ['비행기', '숙박', '식비', '렌트카', '주유', '주차', '톨비', '교통', '쇼핑', '기념품', '관광', '현금', '기타'];
+  const DEFAULT_CATEGORIES = ['식비', '관광', '교통', '기념품', '쇼핑', '렌트카', '주유', '주차', '톨비', '현금', '기타', '비행기', '숙박'];
   const APP_SETTINGS_KEY = 'app';
   const MAX_SLOT_BACKUPS = 5;
 
