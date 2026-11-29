@@ -154,13 +154,15 @@ input, select, textarea { min-width: 0; }
   height: 100%;
 }
 
-/* 상단 앱바 — 세이프 에어리어 위로 넉넉한 여백, 제목이 흐려지지 않게 거의 불투명하게 */
+/* 상단 앱바 — 세이프 에어리어 위로 넉넉한 여백(24px), 제목이 흐려지지 않게 단색 배경 */
 .appbar {
   flex: none;
-  padding: calc(14px + var(--safe-t)) max(14px, var(--safe-r)) 11px max(14px, var(--safe-l));
-  background: color-mix(in srgb, var(--bg) 96%, transparent);
-  backdrop-filter: saturate(150%) blur(20px);
-  -webkit-backdrop-filter: saturate(150%) blur(20px);
+  /* iOS 26 상태바/다이나믹 아일랜드 경계 흐림 영역 아래로 내려오도록 상단 여백 24px 확보 */
+  padding: calc(24px + var(--safe-t)) max(14px, var(--safe-r)) 11px max(14px, var(--safe-l));
+  /* 반투명 backdrop-filter는 글자 위쪽 번짐·합성 흐림을 만들어 단색으로 정리 */
+  background: var(--bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   display: flex;
   align-items: center;
