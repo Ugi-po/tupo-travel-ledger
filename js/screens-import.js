@@ -47,6 +47,44 @@
   /* ---------- 값 정규화 ---------- */
   function normHeader(s) { return U.normalizeHeader(s).replace(/[()[\]{}]/g, ''); }
 
+  /* 헤더 자동 인식 — 여러 시트 중 '지출 내역' 시트/헤더 행을 찾아낸다 */
+  const HEADER_SYNONYMS = (function () {
+    const out = [];
+    FIELD_DEFS.forEach((f) => f.syn.forEach((s) => { const n = normHeader(s); if (n) out.push({ key: f.key, s: n }); }));
+    return out;
+  })();
+
+  function headerMatchCount(row) {
+    const found = {};
+    (row || []).forEach((cell) => {
+      const h = normHeader(cell);
+      if (!h) return;
+      HEADER_SYNONYMS.forEach((m) => {
+        if (h === m.s || (Math.min(h.length, m.s.length) >= 2 && (h.indexOf(m.s) >= 0 || m.s.indexOf(h) >= 0))) found[m.key] = true;
+      });
+    });
+    return Object.keys(found).length;
+  }
+
+  /** 가장 그럴듯한 시트 + 헤더 행 선택 (xlsx 여러 시트·재업로드 대용) */
+  function pickSheet(data) {
+    const list = (data.sheets && data.sheets.length) ? data.sheets : [{ name: data.sheetName || '', rows: data.rows || [] }];
+    let best = null;
+    list.forEach((sh, si) => {
+      const rows = sh.rows || [];
+      const limit = Math.min(rows.length, 12);
+      for (let i = 0; i < limit; i++) {
+        const score = headerMatchCount(rows[i]);
+        if (score < 2) continue;
+        const bonus = /지출\s*내역/.test(String(sh.name || '')) ? 0.5 : 0;
+        const cand = { sheet: sh, headerIndex: i, score: score + bonus, index: si };
+        if (!best || cand.score > best.score) best = cand;
+      }
+    });
+    if (!best) return { rows: data.rows || [], headerIndex: 0, sheetName: data.sheetName || '', matched: false };
+    return { rows: best.sheet.rows || [], headerIndex: best.headerIndex, sheetName: best.sheet.name || '', matched: true };
+  }
+
   function autoMap(headers) {
     const map = {};
     const used = {};
@@ -295,12 +333,14 @@
     try {
       imp.error = '';
       const data = await Spreadsheet.readSpreadsheet(file);
-      if (!data.rows || data.rows.length < 2) throw new Error('파일에 헤더와 데이터 행이 필요합니다.');
+      const picked = pickSheet(data);
+      const all = picked.rows || [];
+      if (!all.length || all.length < picked.headerIndex + 2) throw new Error('파일에 헤더와 데이터 행이 필요합니다.');
       imp.fileName = file.name;
       imp.format = data.format;
-      imp.sheetName = data.sheetName;
-      imp.headers = (data.rows[0] || []).map((h) => String(h === null || h === undefined ? '' : h));
-      imp.rows = data.rows.slice(1).filter((r) => r && r.some((c) => String(c).trim() !== ''));
+      imp.sheetName = picked.sheetName || data.sheetName;
+      imp.headers = (all[picked.headerIndex] || []).map((h) => String(h === null || h === undefined ? '' : h));
+      imp.rows = all.slice(picked.headerIndex + 1).filter((r) => r && r.some((c) => String(c).trim() !== ''));
       imp.mapping = autoMap(imp.headers);
       imp.catRes = {};
       imp.cardRes = {};

@@ -36,7 +36,7 @@
       '<a class="menu-tile" href="#/guide"><span class="mi">' + UI.icon('home') + '</span><span class="mt">설치 안내</span><span class="ms">홈 화면에 추가하기</span></a>' +
       '</div></div>';
 
-    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.1.0 (PWA)</span></div>' +
+    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.4.0 (PWA)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">저장 위치</span><span class="v">이 아이폰의 IndexedDB</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">서버 · 로그인</span><span class="v">사용하지 않음</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">오프라인</span><span class="v">' + (navigator.onLine ? '온라인' : '오프라인에서도 동작') + '</span></div></div>' +
@@ -520,7 +520,7 @@
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.3.0 · 오프라인 우선 PWA · 서버 없음</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.4.0 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA · 서버 없음</div>';
 
     return {
       title: '앱 설정',

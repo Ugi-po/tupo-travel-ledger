@@ -117,7 +117,7 @@
       '<a class="menu-tile" href="#/cards"><span class="mi">' + UI.icon('card') + '</span><span class="mt">카드 관리</span><span class="ms">' + Store.sortedCards().length + '개 등록됨</span></a>' +
       '<a class="menu-tile" href="#/travel/' + t.id + '/unconfirmed"><span class="mi">' + UI.icon('cash') + '</span><span class="mt">원화 미확정</span><span class="ms">' + s.unconfirmedCount + '건</span></a>' +
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행 일괄 등록</span></a>' +
-      '<button class="menu-tile" data-act="export"><span class="mi">' + UI.icon('download') + '</span><span class="mt">내보내기</span><span class="ms">CSV · XLSX</span></button>' +
+      '<button class="menu-tile" data-act="export"><span class="mi">' + UI.icon('download') + '</span><span class="mt">내보내기</span><span class="ms">XLSX · PDF · CSV</span></button>' +
       '<a class="menu-tile" href="#/trash"><span class="mi">' + UI.icon('trash') + '</span><span class="mt">휴지통</span><span class="ms">복구 · 영구 삭제</span></a>' +
       '<a class="menu-tile" href="#/travel/' + t.id + '/edit"><span class="mi">' + UI.icon('edit') + '</span><span class="mt">여행 정보 수정</span><span class="ms">이름 · 기간 · 국가</span></a>' +
       '</div></div>';
@@ -147,7 +147,8 @@
       '<div class="list">' +
       '<a class="list-row" href="#/travel/' + t.id + '/edit"><div class="lr-main"><div class="lr-title">' + UI.icon('edit', 'i') + ' 여행 정보 수정</div></div><span class="chev">' + UI.icon('chev') + '</span></a>' +
       '<button class="list-row" data-act="archive"><div class="lr-main"><div class="lr-title">' + UI.icon('archive', 'i') + ' ' + (isArchived ? '보관함에서 꺼내기' : '보관함으로 이동') + '</div><div class="lr-sub">' + (isArchived ? '다시 여행 목록에 표시합니다' : '과거 여행은 보관함에 정리하고 그대로 조회할 수 있습니다') + '</div></div></button>' +
-      '<button class="list-row" data-act="xlsx"><div class="lr-main"><div class="lr-title">' + UI.icon('download', 'i') + ' 엑셀(XLSX) 내보내기</div></div></button>' +
+      '<button class="list-row" data-act="xlsx"><div class="lr-main"><div class="lr-title">' + UI.icon('download', 'i') + ' 엑셀(XLSX) 내보내기</div><div class="lr-sub">요약 + 지출 내역</div></div></button>' +
+      '<button class="list-row" data-act="pdf"><div class="lr-main"><div class="lr-title">' + UI.icon('download', 'i') + ' PDF 리포트 저장</div><div class="lr-sub">A4 · 오프라인</div></div></button>' +
       '<button class="list-row" data-act="csv"><div class="lr-main"><div class="lr-title">' + UI.icon('download', 'i') + ' CSV 내보내기</div></div></button>' +
       '<a class="list-row" href="#/travel/' + t.id + '/categories"><div class="lr-main"><div class="lr-title">' + UI.icon('tag', 'i') + ' 카테고리 관리</div></div><span class="chev">' + UI.icon('chev') + '</span></a>' +
       '</div>' +
@@ -167,20 +168,23 @@
       UI.go(isArchived ? '#/travel/' + t.id : '#/home');
     };
     root.querySelector('[data-act="xlsx"]').onclick = () => { UI.closeOverlay(); LedgerIO.exportTravel(t.id, 'xlsx'); };
+    root.querySelector('[data-act="pdf"]').onclick = () => { UI.closeOverlay(); LedgerIO.exportTravel(t.id, 'pdf'); };
     root.querySelector('[data-act="csv"]').onclick = () => { UI.closeOverlay(); LedgerIO.exportTravel(t.id, 'csv'); };
   }
 
   function openExport(t) {
-    const body = '<div class="grip"></div><h3>내보내기</h3><div class="sheet-sub">' + U.esc(t.name) + '의 지출 내역을 파일로 저장합니다.</div>' +
+    const body = '<div class="grip"></div><h3>내보내기</h3><div class="sheet-sub">' + U.esc(t.name) + '의 지출을 파일로 저장합니다.</div>' +
       '<div class="list">' +
-      '<button class="list-row" data-act="xlsx"><div class="lr-main"><div class="lr-title">엑셀 파일 (.xlsx)</div><div class="lr-sub">표 서식으로 저장 · 엑셀에서 바로 열기</div></div><span class="chev">' + UI.icon('download') + '</span></button>' +
-      '<button class="list-row" data-act="csv"><div class="lr-main"><div class="lr-title">CSV 파일 (.csv)</div><div class="lr-sub">UTF-8 BOM · 다른 앱에서도 호환</div></div><span class="chev">' + UI.icon('download') + '</span></button>' +
+      '<button class="list-row" data-act="xlsx"><div class="lr-main"><div class="lr-title">' + UI.icon('download', 'i') + ' 엑셀 파일 (.xlsx)</div><div class="lr-sub">요약 + 지출 내역 · 엑셀에서 바로 열기</div></div><span class="chev">' + UI.icon('download') + '</span></button>' +
+      '<button class="list-row" data-act="pdf"><div class="lr-main"><div class="lr-title">' + UI.icon('download', 'i') + ' PDF 리포트 (.pdf)</div><div class="lr-sub">A4 리포트 · 오프라인에서도 저장 · 인쇄·공유</div></div><span class="chev">' + UI.icon('download') + '</span></button>' +
+      '<button class="list-row" data-act="csv"><div class="lr-main"><div class="lr-title">' + UI.icon('download', 'i') + ' CSV 파일 (.csv)</div><div class="lr-sub">UTF-8 BOM · 다른 앱에서도 호환</div></div><span class="chev">' + UI.icon('download') + '</span></button>' +
       '</div>' +
       '<div class="info-box mt16"><span class="ii">' + UI.icon('alert') + '</span><div>과거·보관된 여행도 똑같이 내보낼 수 있습니다. JSON 전체 백업은 <b>더보기 → 백업·복원</b>에서 받으세요.</div></div>' +
       '<div class="sheet-actions"><button class="btn ghost" data-x="close">닫기</button></div>';
     const { root } = UI.overlay(body);
     root.querySelector('[data-x="close"]').onclick = UI.closeOverlay;
     root.querySelector('[data-act="xlsx"]').onclick = () => { UI.closeOverlay(); LedgerIO.exportTravel(t.id, 'xlsx'); };
+    root.querySelector('[data-act="pdf"]').onclick = () => { UI.closeOverlay(); LedgerIO.exportTravel(t.id, 'pdf'); };
     root.querySelector('[data-act="csv"]').onclick = () => { UI.closeOverlay(); LedgerIO.exportTravel(t.id, 'csv'); };
   }
 
@@ -265,6 +269,7 @@
     exportTravel: function (travelId, format) {
       const t = Store.travel(travelId);
       if (!t) { UI.toast('여행을 찾을 수 없습니다.', 'err'); return; }
+      if (format === 'pdf') return LedgerIO.exportPdf(travelId);
       const rows = Store.exportRows(travelId);
       if (rows.length <= 1) { UI.toast('내보낼 지출이 없습니다.', 'err'); return; }
       const stamp = U.todayISO();
@@ -273,17 +278,30 @@
         if (format === 'csv') {
           U.downloadBlob(Spreadsheet.buildCsv(rows), base + '.csv');
         } else {
-          const blob = Spreadsheet.buildXlsx([{
-            name: U.safeFileName(t.name).slice(0, 28) || '지출내역',
-            rows: rows,
-            widths: [18, 17, 16, 22, 12, 10, 12, 12, 12, 11, 10, 14, 24]
-          }]);
+          // 요약 시트 + 지출 내역 시트(13열 그대로 → 기존 일괄 업로드 재가져오기 호환)
+          const blob = Spreadsheet.buildXlsx(Store.exportSheets(travelId));
           U.downloadBlob(blob, base + '.xlsx');
         }
         UI.toast((format === 'csv' ? 'CSV' : '엑셀') + ' 파일을 저장했어요.', 'ok');
       } catch (e) {
         UI.toast('내보내기 실패: ' + e.message, 'err');
       }
+    },
+    exportPdf: function (travelId) {
+      const t = Store.travel(travelId);
+      if (!t) { UI.toast('여행을 찾을 수 없습니다.', 'err'); return; }
+      if (!Store.expensesOf(travelId).length) { UI.toast('내보낼 지출이 없습니다.', 'err'); return; }
+      UI.toast('A4 리포트를 만드는 중…');
+      // 토스트가 먼저 그려진 뒤 캔버스 렌더링이 시작되도록 한 프레임 양보
+      setTimeout(function () {
+        try {
+          const out = PdfReport.build(travelId);
+          U.downloadBlob(out.blob, out.filename);
+          UI.toast('PDF 리포트(' + out.pageCount + '쪽)를 저장했어요.', 'ok');
+        } catch (e) {
+          UI.toast('PDF 생성 실패: ' + e.message, 'err');
+        }
+      }, 80);
     },
     template: function (format) {
       const rows = Store.templateRows();

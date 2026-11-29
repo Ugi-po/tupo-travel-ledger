@@ -597,6 +597,69 @@
     return rows;
   }
 
+  /** 요약 시트 — 여행 정보·지출 요약·결제 주체별·카테고리별(비중) */
+  function summaryRows(travelId) {
+    const t = travel(travelId);
+    if (!t) return [[{ v: '여행을 찾을 수 없습니다.', s: 'muted' }]];
+    const s = summary(travelId);
+    const pctOf = (v) => (s.totalKrw ? v / s.totalKrw : 0);
+    const trips = Object.values(s.byPayer || {});
+    const tripCount = s.expenseCount - s.preExpenseCount;
+
+    const rows = [];
+    rows.push({ type: 'title', cells: ['투포 여행 가계부 · 여행 지출 요약'] });
+    rows.push({ type: 'muted', cells: ['내보낸 시각', U.fmtDateTime(U.nowISO())] });
+    rows.push([]);
+
+    rows.push({ type: 'section', cells: ['여행 정보'] });
+    rows.push([{ v: '여행명', s: 'label' }, t.name]);
+    rows.push([{ v: '국가', s: 'label' }, t.country || '—']);
+    rows.push([{ v: '기간', s: 'label' }, U.fmtDateShort(t.startDate) + ' ~ ' + U.fmtDateShort(t.endDate) + ' · ' + s.tripDays + '일']);
+    rows.push([{ v: '상태', s: 'label' }, travelStatus(t) === 'active' ? '여행 중' : travelStatus(t) === 'upcoming' ? '예정' : travelStatus(t) === 'ended' ? '종료' : '보관함']);
+    rows.push([]);
+
+    rows.push({ type: 'section', cells: ['지출 요약 (원화 확정 기준)'] });
+    rows.push({ type: 'header', cells: ['항목', '금액(원)', '비중', '건수'] });
+    rows.push(['총 지출', { v: s.totalKrw, s: 'total' }, { v: 1, s: 'pct' }, s.expenseCount]);
+    rows.push(['여행 중 지출', { v: s.tripKrw, s: 'num' }, { v: pctOf(s.tripKrw), s: 'pct' }, tripCount]);
+    rows.push(['사전 준비(사전 결제)', { v: s.preKrw, s: 'num' }, { v: pctOf(s.preKrw), s: 'pct' }, s.preExpenseCount]);
+    rows.push(['1일 평균 (여행 중 지출 ÷ ' + s.tripDays + '일)', { v: Math.round(s.dailyAvg), s: 'num' }]);
+    rows.push([{ v: '원화 미확정', s: 'label' }, { v: s.unconfirmedCount + '건', s: 'muted' }, { v: '합계에서 제외', s: 'muted' }]);
+    rows.push([]);
+
+    rows.push({ type: 'section', cells: ['결제 주체별'] });
+    rows.push({ type: 'header', cells: ['결제 주체', '금액(원)', '비중', '건수'] });
+    ['빅포', '소포', '공동 비용', '사전 결제'].forEach((p) => {
+      const v = s.byPayer[p] || 0;
+      const n = expensesOf(travelId).filter((e) => e.payer === p).length;
+      if (p === '사전 결제') rows.push([p, { v: v, s: 'num' }, { v: pctOf(v), s: 'pct' }, n]);
+      else rows.push([p, { v: v, s: 'num' }, { v: pctOf(v), s: 'pct' }, n]);
+    });
+    rows.push(['합계', { v: trips.reduce((a, b) => a + b, 0), s: 'total' }, { v: 1, s: 'pct' }, s.expenseCount]);
+    if (s.tripKrw) rows.push([{ v: '빅포 + 소포 + 공동 비용 = 여행 중 지출. 사전 결제는 총 지출에만 더해집니다.', s: 'muted' }]);
+    rows.push([]);
+
+    rows.push({ type: 'section', cells: ['카테고리별 지출'] });
+    rows.push({ type: 'header', cells: ['카테고리', '금액(원)', '비중', '건수'] });
+    (s.categories || []).forEach((c) => {
+      rows.push([c.name, { v: c.krw, s: 'num' }, { v: pctOf(c.krw), s: 'pct' }, c.count]);
+    });
+    if (!(s.categories || []).length) rows.push([{ v: '기록된 지출이 없습니다.', s: 'muted' }]);
+    rows.push(['합계', { v: s.totalKrw, s: 'total' }, { v: 1, s: 'pct' }, s.expenseCount]);
+
+    return rows;
+  }
+
+  /** 여행 엑셀 내보내기용 시트 묶음 — 요약 + 지출 내역(13열, 재업로드 호환) */
+  function exportSheets(travelId) {
+    const t = travel(travelId);
+    const name = (U.safeFileName(t ? t.name : '여행')).slice(0, 28) || '지출내역';
+    return [
+      { name: '요약', rows: summaryRows(travelId), widths: [26, 18, 12, 10], merges: ['A1:D1'], freeze: false, headerRow: false },
+      { name: '지출 내역', rows: exportRows(travelId), widths: [18, 17, 16, 22, 12, 10, 12, 12, 12, 11, 10, 14, 24] }
+    ];
+  }
+
   function templateRows() {
     return [
       EXPORT_HEADERS.slice(),
@@ -852,7 +915,7 @@
     expensesOf, expense, saveExpense, deleteExpense, restoreExpense, purgeExpense, emptyTrash,
     dayIndexOf, groupByDay,
     summary, globalStats, krwOf, frequentCategories, frequentCards,
-    exportRows, templateRows, backupPayload, validateBackup, createBackup, autoBackup,
+    exportRows, summaryRows, exportSheets, templateRows, backupPayload, validateBackup, createBackup, autoBackup,
     restoreFromPayload, importExpenses, buildSnapshot, diffHistory, displayValue
   };
 })(window);

@@ -136,10 +136,20 @@
   }
 
   /* ---------- XLSX 쓰기 ---------- */
+  /* 셀 서식 인덱스 — app.css의 크림·버터옐로우·차콜 테마에 맞춘 9종 */
+  const STYLE_INDEX = { normal: 0, header: 1, title: 2, section: 3, label: 4, num: 5, total: 6, pct: 7, muted: 8 };
+
+  /**
+   * rows: 배열(기존 방식) 또는 {cells:[...], type:'title'|'section'|'header'|'muted'|'total'}
+   * 셀: 값 / {v: 값, s: 스타일이름}
+   * sheet: {name, rows, widths, merges?, freeze?, headerRow?}
+   */
   function sheetXml(sheet) {
-    const rows = sheet.rows || [];
+    const rawRows = sheet.rows || [];
+    const rows = rawRows.map((r) => (Array.isArray(r) ? r : (r && r.cells) || []));
     const widths = sheet.widths || [];
     const nCols = Math.max.apply(null, rows.map((r) => r.length).concat([1]));
+    const headerRow = sheet.headerRow !== false;
 
     let cols = '';
     for (let i = 0; i < nCols; i++) {
@@ -149,12 +159,21 @@
 
     let body = '';
     rows.forEach((row, ri) => {
+      const spec = rawRows[ri];
+      const rowType = (!Array.isArray(spec) && spec && spec.type) || (ri === 0 && headerRow ? 'header' : '');
+      const rowStyle = rowType && STYLE_INDEX[rowType] !== undefined ? STYLE_INDEX[rowType] : null;
       let cells = '';
       for (let ci = 0; ci < row.length; ci++) {
-        const val = row[ci];
+        const spec = row[ci];
+        let val = spec;
+        let styleIdx = rowStyle;
+        if (spec && typeof spec === 'object' && !(spec instanceof Date)) {
+          if (spec.s && STYLE_INDEX[spec.s] !== undefined) styleIdx = STYLE_INDEX[spec.s];
+          val = spec.v !== undefined ? spec.v : spec.value;
+        }
         if (val === null || val === undefined || val === '') continue;
         const ref = colName(ci) + (ri + 1);
-        const style = ri === 0 ? ' s="1"' : '';
+        const style = styleIdx === null ? '' : ' s="' + styleIdx + '"';
         if (typeof val === 'number' && isFinite(val)) {
           cells += '<c r="' + ref + '"' + style + '><v>' + val + '</v></c>';
         } else {
@@ -164,29 +183,55 @@
       body += '<row r="' + (ri + 1) + '">' + cells + '</row>';
     });
 
+    const merges = (sheet.merges || []).filter(Boolean);
+    const mergeXml = merges.length
+      ? '<mergeCells count="' + merges.length + '">' + merges.map((m) => '<mergeCell ref="' + xmlEscape(m) + '"/>').join('') + '</mergeCells>'
+      : '';
+
+    const freeze = sheet.freeze !== false && headerRow;
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      '<sheetViews><sheetView workbookViewId="0">' +
+      (freeze ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>' : '') +
+      '</sheetView></sheetViews>' +
       '<cols>' + cols + '</cols>' +
-      '<sheetData>' + body + '</sheetData>' +
+      '<sheetData>' + body + '</sheetData>' + mergeXml +
       '</worksheet>';
   }
 
   const STYLES_XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/><family val="2"/></font>' +
-    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/><family val="2"/></font></fonts>' +
-    '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
-    '<fill><patternFill patternType="solid"><fgColor rgb="FF1F3A5F"/><bgColor indexed="64"/></patternFill></fill></fills>' +
-    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    '<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0"/><numFmt numFmtId="165" formatCode="0.0%"/></numFmts>' +
+    '<fonts count="6"><font><sz val="11"/><color rgb="FF1C1D1F"/><name val="맑은 고딕"/><family val="2"/></font>' +
+    '<font><b/><sz val="11"/><color rgb="FFFFF9EC"/><name val="맑은 고딕"/><family val="2"/></font>' +
+    '<font><b/><sz val="15"/><color rgb="FF1C1D1F"/><name val="맑은 고딕"/><family val="2"/></font>' +
+    '<font><b/><sz val="11"/><color rgb="FF5A4726"/><name val="맑은 고딕"/><family val="2"/></font>' +
+    '<font><sz val="10"/><color rgb="FF6E6A61"/><name val="맑은 고딕"/><family val="2"/></font>' +
+    '<font><b/><sz val="12"/><color rgb="FF1C1D1F"/><name val="맑은 고딕"/><family val="2"/></font></fonts>' +
+    '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF1C1D1F"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFAF2DF"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF3C774"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
+    '<border><left/><right/><top/><bottom style="thin"><color rgb="FFE9DCC3"/></bottom><diagonal/></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-    '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>' +
+    '<cellXfs count="9">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="2" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center"/></xf>' +
+    '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+    '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right"/></xf>' +
+    '<xf numFmtId="164" fontId="5" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>' +
+    '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="right"/></xf>' +
+    '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+    '</cellXfs>' +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     '</styleSheet>';
 
-  /** sheets: [{name, rows, widths}] → Blob(xlsx) */
+  /** sheets: [{name, rows, widths, merges?, freeze?, headerRow?}] → Blob(xlsx) */
   function buildXlsx(sheets) {
+    if (sheets && !Array.isArray(sheets)) sheets = [sheets];
     sheets = sheets && sheets.length ? sheets : [{ name: 'Sheet1', rows: [['']] }];
     let sheetEntries = '';
     let sheetRels = '';
