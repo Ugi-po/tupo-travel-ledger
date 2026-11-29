@@ -96,7 +96,7 @@
       '<a class="menu-tile" href="#/settings"><span class="mi">' + UI.icon('settings') + '</span><span class="mt">설정</span><span class="ms">테마 · 기본값</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.2 · 서버 없이 이 기기에만 저장됩니다</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.3 · 서버 없이 이 기기에만 저장됩니다</div>';
 
     return {
       title: '투포 여행 가계부',
