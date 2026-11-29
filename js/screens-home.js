@@ -32,6 +32,11 @@
 
     let html = '';
 
+    // 가족 코드 동기화 상태 칩 (동기화가 켜져 있을 때만)
+    if (window.Sync && Sync.state.enabled) {
+      html += '<div class="sync-row">' + Sync.chipHtml() + '</div>';
+    }
+
     // 자동 백업 실패 안내
     if (bs.ok === false) {
       html += '<div class="banner" style="margin-bottom:14px"><span class="ii">' + UI.icon('alert') + '</span>' +
@@ -97,7 +102,7 @@
       '<a class="menu-tile" href="#/settings"><span class="mi">' + UI.icon('settings') + '</span><span class="mt">설정</span><span class="ms">테마 · 기본값</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.5 · 서버 없이 이 기기에만 저장됩니다</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.6 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',
@@ -105,7 +110,22 @@
       brand: true,
       tab: 'home',
       html: html,
-      actions: '<a class="icon-btn" href="#/travels" aria-label="여행 목록">' + UI.icon('suitcase') + '</a>'
+      actions: '<a class="icon-btn" href="#/travels" aria-label="여행 목록">' + UI.icon('suitcase') + '</a>',
+      mount: function (el) {
+        const chip = el.querySelector('#sync-chip');
+        if (!chip || !window.Sync) return;
+        chip.onclick = async () => {
+          if (Sync.statusInfo().key === 'error') { UI.go('#/sync'); return; }
+          if (Sync.state.syncing) return;
+          if (!navigator.onLine) { UI.toast('오프라인입니다. 온라인이 되면 자동으로 동기화합니다.', 'err'); return; }
+          chip.classList.add('busy');
+          const res = await Sync.syncNow({ full: true });
+          chip.classList.remove('busy');
+          if (res && res.error) UI.toast(res.error, 'err');
+          else UI.toast('동기화 완료 · 올림 ' + ((res && res.pushed) || 0) + '건 · 받음 ' + ((res && res.pulled) || 0) + '건', 'ok');
+          UI.render();
+        };
+      }
     };
   });
 

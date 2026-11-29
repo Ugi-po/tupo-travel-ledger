@@ -34,8 +34,21 @@
       lastUsedCategoryByTravel: {},
       theme: 'system',
       backup: null,
-      lastManualBackup: null
+      lastManualBackup: null,
+      sync: null
     };
+  }
+
+  /* ---------------- 동기화 연동 ---------------- */
+  // 저장은 언제나 로컬이 먼저다. 동기화가 켜져 있을 때만 Sync가 업로드 대기열을 기록한다.
+  async function syncNote(type, id) {
+    if (!global.Sync || !global.Sync.noteLocal) return;
+    try { await global.Sync.noteLocal(type, id); } catch (e) { /* 동기화 실패가 저장을 막지 않는다 */ }
+  }
+
+  async function syncDelete(type, id, at) {
+    if (!global.Sync || !global.Sync.noteDeleted) return;
+    try { await global.Sync.noteDeleted(type, id, at); } catch (e) { /* noop */ }
   }
 
   async function reload() {
@@ -138,6 +151,9 @@
     });
     await reload();
     await saveSettings({ lastTravelId: t.id });
+    await syncNote('travel', t.id);
+    const created = categoriesOf(t.id);
+    for (const c of created) await syncNote('category', c.id);
     touch();
     return travel(t.id);
   }
@@ -150,6 +166,7 @@
     Object.assign(next, normalizeFx(next));
     await DB.put('travels', next);
     await reload();
+    await syncNote('travel', id);
     touch();
     return travel(id);
   }
@@ -177,6 +194,7 @@
     };
     await DB.put('categories', rec);
     await reload();
+    await syncNote('category', rec.id);
     touch();
     return category(rec.id);
   }
@@ -192,6 +210,7 @@
     await DB.put('categories', next);
     // 과거 지출은 저장 당시 이름(categoryName 스냅샷)을 유지하며, 현재 카테고리 연결은 ID로 유지된다.
     await reload();
+    await syncNote('category', id);
     touch();
     return category(id);
   }
@@ -206,11 +225,14 @@
     const a = list[idx], b = list[swap];
     const ao = a.order === undefined ? idx : a.order;
     const bo = b.order === undefined ? swap : b.order;
+    const now = U.nowISO();
     await DB.write('categories', (tx, s) => {
-      s.categories.put(Object.assign({}, a, { order: bo }));
-      s.categories.put(Object.assign({}, b, { order: ao }));
+      s.categories.put(Object.assign({}, a, { order: bo, updatedAt: now }));
+      s.categories.put(Object.assign({}, b, { order: ao, updatedAt: now }));
     });
     await reload();
+    await syncNote('category', a.id);
+    await syncNote('category', b.id);
     touch();
   }
 
@@ -218,8 +240,10 @@
     const c = category(id);
     if (!c) return;
     const used = state.expenses.filter((e) => e.travelId === c.travelId && !e.deleted && e.categoryId === id).length;
+    const at = U.nowISO();
     await DB.del('categories', id);
     await reload();
+    await syncDelete('category', id, at);
     touch();
     return used;
   }
@@ -239,6 +263,7 @@
     };
     await DB.put('cards', rec);
     await reload();
+    await syncNote('card', rec.id);
     touch();
     return card(rec.id);
   }
@@ -252,14 +277,17 @@
     next.owner = next.owner === '소포' ? '소포' : '빅포';
     await DB.put('cards', next);
     await reload();
+    await syncNote('card', id);
     touch();
     return card(id);
   }
 
   async function deleteCard(id) {
     const used = state.expenses.filter((e) => !e.deleted && e.cardId === id).length;
+    const at = U.nowISO();
     await DB.del('cards', id);
     await reload();
+    await syncDelete('card', id, at);
     touch();
     return used;
   }
@@ -457,6 +485,7 @@
     await saveSettings({ lastUsedCategoryByTravel: used });
 
     await reload();
+    await syncNote('expense', rec.id);
     touch();
     return expense(rec.id);
   }
@@ -467,6 +496,7 @@
     const next = Object.assign({}, e, { deleted: 1, deletedAt: U.nowISO(), updatedAt: U.nowISO() });
     await DB.put('expenses', next);
     await reload();
+    await syncNote('expense', id);
     touch();
     return next;
   }
@@ -477,20 +507,25 @@
     const next = Object.assign({}, e, { deleted: 0, deletedAt: null, updatedAt: U.nowISO() });
     await DB.put('expenses', next);
     await reload();
+    await syncNote('expense', id);
     touch();
     return next;
   }
 
   async function purgeExpense(id) {
+    const at = U.nowISO();
     await DB.del('expenses', id);
     await reload();
+    await syncDelete('expense', id, at);
     touch();
   }
 
   async function emptyTrash(travelId) {
     const targets = state.expenses.filter((e) => e.deleted && (!travelId || e.travelId === travelId));
+    const at = U.nowISO();
     await DB.write('expenses', (tx, s) => { targets.forEach((e) => s.expenses.delete(e.id)); });
     await reload();
+    for (const e of targets) await syncDelete('expense', e.id, at);
     touch();
     return targets.length;
   }
@@ -856,6 +891,9 @@
       s.settings.put(settings);
     });
     await reload();
+    if (global.Sync && global.Sync.resetLocalSnapshot) {
+      try { await global.Sync.resetLocalSnapshot(); } catch (e) { /* noop */ }
+    }
     touch();
     return {
       travels: obj.travels.length,
@@ -955,6 +993,9 @@
       suppressAuto--;
     }
     await reload();
+    for (const r of records) await syncNote('expense', r.id);
+    for (const name of Object.keys(createdCats)) await syncNote('category', createdCats[name].id);
+    for (const name of Object.keys(createdCards)) await syncNote('card', createdCards[name].id);
     touch();
     return {
       imported: records.length,

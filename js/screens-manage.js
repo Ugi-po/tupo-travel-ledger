@@ -29,6 +29,12 @@
       '<a class="menu-tile" href="#/trash"><span class="mi">' + UI.icon('trash') + '</span><span class="mt">휴지통</span><span class="ms">' + g.trashCount + '건 · 복구 가능</span></a>' +
       '</div></div>';
 
+    const syncInfo = window.Sync ? Sync.statusInfo() : null;
+    const syncLine = syncInfo ? (syncInfo.key === 'off' ? '꺼짐 · 이 기기만 사용' : syncInfo.label + ' · ' + syncInfo.text) : '꺼짐 · 이 기기만 사용';
+    html += '<div class="section"><div class="section-head"><h2>함께 쓰기</h2><span class="sub">2인 실시간</span></div><div class="menu-grid one">' +
+      '<a class="menu-tile" href="#/sync"><span class="mi">' + UI.icon('cloud') + '</span><span class="mt">공용 동기화 (2인 함께 쓰기)</span><span class="ms">' + U.esc(syncLine) + '</span></a>' +
+      '</div></div>';
+
     html += '<div class="section"><div class="section-head"><h2>데이터</h2></div><div class="menu-grid">' +
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행 일괄 등록</span></a>' +
       '<a class="menu-tile" href="#/backup"><span class="mi">' + UI.icon('download') + '</span><span class="mt">백업 · 복원</span><span class="ms">JSON · 자동 백업 ' + (bs.ok === true ? '정상' : bs.ok === false ? '실패' : '대기') + '</span></a>' +
@@ -36,11 +42,11 @@
       '<a class="menu-tile" href="#/guide"><span class="mi">' + UI.icon('home') + '</span><span class="mt">설치 안내</span><span class="ms">홈 화면에 추가하기</span></a>' +
       '</div></div>';
 
-    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.5.0 (PWA)</span></div>' +
-      '<div class="kv" style="padding:13px 15px"><span class="k">저장 위치</span><span class="v">이 아이폰의 IndexedDB</span></div>' +
-      '<div class="kv" style="padding:13px 15px"><span class="k">서버 · 로그인</span><span class="v">사용하지 않음</span></div>' +
+    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.6.0 (PWA)</span></div>' +
+      '<div class="kv" style="padding:13px 15px"><span class="k">저장 위치</span><span class="v">IndexedDB · 연결 시 Supabase</span></div>' +
+      '<div class="kv" style="padding:13px 15px"><span class="k">서버 · 로그인</span><span class="v">가족 코드(선택)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">오프라인</span><span class="v">' + (navigator.onLine ? '온라인' : '오프라인에서도 동작') + '</span></div></div>' +
-      '<div class="help" style="margin-top:10px">투포 여행 가계부는 빅포와 소포의 여행 지출을 아이폰 한 대에서 관리하는 개인용 앱입니다.</div></div>';
+      '<div class="help" style="margin-top:10px">투포 여행 가계부는 빅포와 소포의 여행 지출을 관리하는 개인용 앱입니다. 가족 코드를 연결하면 두 기기가 같은 장부를 함께 씁니다.</div></div>';
 
     return { title: '더보기', sub: '관리 · 데이터 · 설정', tab: 'more', backTo: '#/home', html: html };
   });
@@ -466,6 +472,180 @@
     };
   });
 
+  /* ---------------- 공용 동기화 (2인 함께 쓰기) ---------------- */
+  function syncHeadlineOf(s) {
+    if (s.key === 'off') return '꺼짐 · 이 기기만 사용';
+    if (s.key === 'error') return '동기화 오류';
+    if (s.key === 'offline') return '오프라인 대기';
+    if (s.key === 'syncing') return '동기화 중…';
+    if (s.key === 'pending') return '연결됨 · 업로드 대기';
+    if (s.key === 'ready') return '연결됨 · 첫 동기화 전';
+    return '연결됨';
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) { /* 권한이 없으면 아래 방식 */ }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  UI.route('/sync', function () {
+    if (!window.Sync) {
+      return { title: '공용 동기화', sub: '가족 코드', tab: 'more', backTo: '#/more', html: '<div class="info-box danger"><span class="ii">' + UI.icon('alert') + '</span><div>동기화 모듈을 불러오지 못했습니다. 앱을 새로 열어 주세요.</div></div>' };
+    }
+    const s = Sync.statusInfo();
+    const enabled = !!Sync.state.enabled;
+    const code = Sync.state.roomKey || '';
+    const lastCode = (Store.setting('sync', null) || {}).roomKey || '';
+
+    let html = '<div class="card pad sync-hero">' +
+      '<div class="row between" style="align-items:flex-start;gap:12px">' +
+      '<div style="flex:1;min-width:0"><div class="eyebrow">동기화 상태</div>' +
+      '<div class="sync-head" id="sync-state-text">' + U.esc(syncHeadlineOf(s)) + '</div>' +
+      '<div class="small muted mt8" id="sync-state-detail">' + U.esc(s.detail) + '</div></div>' +
+      '<span class="badge ' + s.cls + '" id="sync-state-label">' + U.esc(s.label) + '</span></div>' +
+      '<div class="hr"></div>' +
+      '<div class="kv"><span class="k">가족 코드</span><span class="v">' + (code ? U.esc(code) : '없음') + '</span></div>' +
+      '<div class="kv"><span class="k">마지막 동기화</span><span class="v" id="sync-last">' + (Sync.state.lastSyncAt ? U.fmtDateTime(Sync.state.lastSyncAt) : '아직 없음') + '</span></div>' +
+      '<div class="kv"><span class="k">업로드 대기</span><span class="v" id="sync-pending">' + Sync.state.pending + '건</span></div>' +
+      '</div>';
+
+    if (enabled) {
+      html += '<div class="section"><div class="section-head"><h2>가족 코드</h2><span class="sub">두 기기가 같은 코드를 씀</span></div><div class="card pad">' +
+        '<div class="code-box"><span class="code-text" id="sync-code-text">' + U.esc(code) + '</span>' +
+        '<button class="btn sm soft" type="button" data-act="copy">' + UI.icon('copy', 'i') + '복사</button></div>' +
+        '<div class="help">이 코드를 아는 기기만 이 장부를 읽고 쓸 수 있습니다. 비밀번호처럼 다루고, 필요하면 연결을 끊고 새 코드를 만드세요.</div>' +
+        '<div class="btn-row mt16"><button class="btn primary" type="button" data-act="sync-now">' + UI.icon('sync', 'i') + '지금 동기화</button>' +
+        '<button class="btn ghost" type="button" data-act="disconnect">연결 끊기</button></div>' +
+        '</div></div>';
+    } else {
+      html += '<div class="section"><div class="section-head"><h2>새 가족 코드 만들기</h2><span class="sub">처음 시작하는 기기</span></div><div class="card pad">' +
+        '<div class="small">이 기기의 <b>여행 · 지출 · 카드 · 카테고리</b>를 새 방에 올리고 코드를 만듭니다. 다른 기기에서 같은 코드를 입력하면 함께 쓰게 됩니다.</div>' +
+        '<button class="btn primary wide mt16" type="button" data-act="create">' + UI.icon('plus', 'i') + '새 가족 코드 만들기</button>' +
+        '<div class="help">연결 전에 이 기기의 데이터를 자동으로 백업합니다.</div></div></div>' +
+        '<div class="section"><div class="section-head"><h2>가족 코드로 연결</h2><span class="sub">이미 코드가 있는 기기</span></div><div class="card pad">' +
+        '<label class="form-label" for="sync-input">가족 코드 <span class="req">8자 이상</span></label>' +
+        '<input class="input" id="sync-input" type="text" placeholder="tupo-xxxx-xxxx" value="' + U.esc(lastCode) + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40">' +
+        '<div class="help" id="sync-input-help">다른 기기에서 만든 코드를 그대로 입력하세요. 연결 전에 이 기기의 데이터를 자동 백업합니다.</div>' +
+        '<button class="btn primary wide mt16" type="button" data-act="connect">연결하기</button></div></div>';
+    }
+
+    html += '<div class="info-box mt16"><span class="ii">' + UI.icon('cloud') + '</span><div><b>동기화되는 것</b><br>' +
+      '여행 · 지출(휴지통 포함) · 카드 · 카테고리. 삭제도 함께 반영되고, 같은 항목을 두 기기에서 고치면 <b>나중에 고친 쪽</b>이 남습니다.<br>' +
+      '화면 테마·기본 통화 같은 기기 설정은 이 기기에만 저장됩니다.</div></div>';
+
+    html += '<div class="info-box mt12" style="background:var(--surface-2)"><span class="ii">' + UI.icon('shield') + '</span><div><b>오프라인에서도 그대로</b><br>' +
+      '지하철·비행기 모드에서도 입력·수정·삭제는 바로 저장됩니다. 온라인이 되면 자동으로 올리고, 다른 기기의 기록을 받아옵니다.</div></div>';
+
+    html += '<div class="dev-note">가족 코드는 서버의 방 이름을 아는 사람만 접근하는 열쇠입니다. 코드를 잃어버리면 새 코드로 다시 연결할 수 있습니다.</div>';
+
+    return {
+      title: '공용 동기화',
+      sub: '가족 코드로 2인 함께 쓰기',
+      tab: 'more',
+      backTo: '#/more',
+      html: html,
+      mount: function (el) {
+        const copyBtn = el.querySelector('[data-act="copy"]');
+        if (copyBtn) copyBtn.onclick = async () => {
+          const ok = await copyText(Sync.state.roomKey || '');
+          UI.toast(ok ? '가족 코드를 복사했어요.' : '복사하지 못했습니다. 코드를 길게 눌러 선택해 주세요.', ok ? 'ok' : 'err');
+        };
+
+        const createBtn = el.querySelector('[data-act="create"]');
+        if (createBtn) createBtn.onclick = async () => {
+          const code = Sync.newCode();
+          const ok = await UI.confirm({
+            title: '새 가족 코드를 만들까요?',
+            message: '코드: <b style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">' + U.esc(code) + '</b><br>' +
+              '이 기기의 여행·지출·카드·카테고리를 서버에 올립니다.<br>연결 전에 이 기기 데이터를 자동 백업합니다.',
+            confirmText: '만들고 연결'
+          });
+          if (!ok) return;
+          createBtn.disabled = true;
+          try {
+            await Sync.connect(code);
+            UI.toast('가족 코드를 만들었어요. 다른 기기에서 이 코드를 입력하세요.', 'ok');
+            await UI.render();
+          } catch (e) {
+            createBtn.disabled = false;
+            UI.toast(e.message || String(e), 'err');
+          }
+        };
+
+        const connectBtn = el.querySelector('[data-act="connect"]');
+        const input = el.querySelector('#sync-input');
+        const help = el.querySelector('#sync-input-help');
+        if (connectBtn && input) connectBtn.onclick = async () => {
+          const code = Sync.normalizeCode(input.value);
+          if (code.length < 8) {
+            if (help) { help.textContent = '가족 코드는 8자 이상이어야 합니다. 만든 기기의 코드를 그대로 입력해 주세요.'; help.style.color = 'var(--danger)'; }
+            return;
+          }
+          const cur = Store.setting('sync', null);
+          if (cur && cur.enabled && cur.roomKey && cur.roomKey !== code) {
+            const ok = await UI.confirm({
+              title: '다른 가족 코드로 연결할까요?',
+              message: '지금은 <b>' + U.esc(cur.roomKey) + '</b>에 연결되어 있습니다.<br>새 코드로 바꾸면 이 기기는 새 방의 기록과 합쳐집니다.',
+              confirmText: '바꾸기'
+            });
+            if (!ok) return;
+          }
+          connectBtn.disabled = true;
+          try {
+            await Sync.connect(code);
+            UI.toast('가족 코드에 연결했어요.', 'ok');
+            await UI.render();
+          } catch (e) {
+            connectBtn.disabled = false;
+            UI.toast(e.message || String(e), 'err');
+          }
+        };
+
+        const nowBtn = el.querySelector('[data-act="sync-now"]');
+        if (nowBtn) nowBtn.onclick = async () => {
+          if (!navigator.onLine) { UI.toast('오프라인입니다. 온라인이 되면 자동으로 동기화합니다.', 'err'); return; }
+          nowBtn.disabled = true;
+          const res = await Sync.syncNow({ full: true });
+          nowBtn.disabled = false;
+          if (res && res.error) UI.toast(res.error, 'err');
+          else if (res && res.skipped) UI.toast('지금은 동기화할 수 없습니다. 잠시 후 다시 시도해 주세요.', 'err');
+          else UI.toast('동기화 완료 · 올림 ' + ((res && res.pushed) || 0) + '건 · 받음 ' + ((res && res.pulled) || 0) + '건', 'ok');
+          await UI.render();
+        };
+
+        const offBtn = el.querySelector('[data-act="disconnect"]');
+        if (offBtn) offBtn.onclick = async () => {
+          const ok = await UI.confirm({
+            title: '동기화 연결을 끊을까요?',
+            message: '이 기기에 저장된 여행·지출은 그대로 남고, 이 기기만 사용하는 상태로 돌아갑니다.<br>서버에 있는 기록은 지워지지 않아 같은 코드로 다시 연결할 수 있습니다.',
+            confirmText: '연결 끊기', danger: true
+          });
+          if (!ok) return;
+          offBtn.disabled = true;
+          await Sync.disconnect();
+          UI.toast('연결을 끊었어요. 이 기기만 사용합니다.', 'ok');
+          await UI.render();
+        };
+      }
+    };
+  });
+
   /* ---------------- 설정 ---------------- */
   const THEME_OPTIONS = [
     { key: 'system', label: '시스템', icon: 'settings', hint: '기기 설정을 따름' },
@@ -520,7 +700,7 @@
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.5.0 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA · 서버 없음</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.6.0 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
 
     return {
       title: '앱 설정',
@@ -579,7 +759,7 @@
       '<p><b>2. 데이터 저장 위치</b><br>모든 데이터는 이 아이폰의 IndexedDB에만 있습니다. 앱을 삭제하거나 아이폰을 바꾸면 사라지므로, 여행 전후로 JSON 백업을 꼭 받아 두세요.</p><div class="hr"></div>' +
       '<p><b>3. 저장 공간 정리</b><br>iOS가 저장 공간을 회수하면 PWA 데이터가 지워질 수 있습니다. 주기적인 파일 백업이 가장 안전합니다.</p><div class="hr"></div>' +
       '<p><b>4. 엑셀 읽기</b><br>.xlsx 읽기는 iOS 16.4 이상 Safari의 압축 해제 기능을 사용합니다. 안 열리면 파일을 .csv로 저장해 올려 주세요.</p><div class="hr"></div>' +
-      '<p><b>5. 서버·계정 없음</b><br>빅포와 소포가 각자 입력하거나 실시간으로 공유하는 기능은 없습니다. 한 대의 아이폰에서 한 사람이 두 사람의 지출을 입력합니다.</p>' +
+      '<p><b>5. 가족 코드 동기화(선택)</b><br>더보기 → 공용 동기화에서 가족 코드를 연결하면 빅포와 소포가 각자 아이폰에서 입력하고 8~10초 안에 서로의 기록을 받아 봅니다. 연결하지 않으면 예전처럼 이 기기에만 저장되며, 화면 테마 같은 기기 설정은 동기화되지 않습니다.</p>' +
       '</div></div>' +
       '<div class="section"><div class="section-head"><h2>실제 기기 확인 항목</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">비행기 모드에서 지출 등록</span><span class="v">확인</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">홈 화면 실행 시 전체 화면</span><span class="v">확인</span></div>' +

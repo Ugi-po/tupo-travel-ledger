@@ -1017,3 +1017,43 @@ table.imp td.msg { white-space: normal; min-width: 120px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ============================================================
+   가족 코드 동기화 (v1.6.0) — 홈 상태 칩 · 설정 화면 · 코드 상자
+   ============================================================ */
+.menu-grid.one { grid-template-columns: 1fr; }
+
+.sync-row { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.sync-chip {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 7px 11px; border-radius: 999px; background: var(--surface);
+  border: 1px solid var(--line-2); color: var(--ink-2);
+  font-family: inherit; font-size: 11.5px; font-weight: 650; line-height: 1.2;
+  box-shadow: var(--shadow); cursor: pointer;
+}
+html[data-theme="dark"] .sync-chip { box-shadow: none; }
+.sync-chip .sc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
+.sync-chip .sc-label { font-weight: 750; white-space: nowrap; }
+.sync-chip .sc-text { color: var(--muted); font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sync-chip .sc-link { color: var(--primary-2); font-weight: 750; }
+.sync-chip.ok .sc-dot { background: var(--ok); }
+.sync-chip.pending .sc-dot,
+.sync-chip.offline .sc-dot,
+.sync-chip.syncing .sc-dot { background: var(--accent); animation: sync-pulse 1.4s ease-in-out infinite; }
+.sync-chip.error { border-color: color-mix(in srgb, var(--danger) 34%, transparent); background: var(--danger-soft); color: var(--danger); }
+.sync-chip.error .sc-text { color: var(--danger); }
+.sync-chip.error .sc-dot { background: var(--danger); }
+.sync-chip.busy { opacity: .6; pointer-events: none; }
+@keyframes sync-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .28; } }
+
+.sync-hero .sync-head { font-size: 21px; font-weight: 780; letter-spacing: -.5px; margin-top: 3px; }
+.code-box {
+  display: flex; align-items: center; gap: 10px; padding: 12px 13px;
+  border-radius: 13px; background: var(--surface-2); border: 1px dashed var(--line);
+}
+.code-box .code-text {
+  flex: 1; min-width: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 17px; font-weight: 700; letter-spacing: .3px; word-break: break-all;
+}
+.btn-row { display: flex; gap: 8px; }
+.btn-row .btn { flex: 1 1 0; min-width: 0; }

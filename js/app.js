@@ -22,8 +22,17 @@
     Store.onChange(function () {
       // 폼 입력 중에는 자동 재렌더로 입력이 사라지지 않도록 현재 화면이 폼이면 건너뛴다
       if (document.getElementById('expense-form')) return;
+      // 동기화로 배경 갱신이 올 때 입력 중인 칸(가족 코드 등)을 지우지 않는다
+      const ae = document.activeElement;
+      const view = document.getElementById('view');
+      if (ae && view && view.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
       UI.render();
     });
+
+    // 가족 코드 동기화 — 저장소가 준비된 뒤 시작한다(설정은 기기 로컬).
+    if (window.Sync) {
+      try { Sync.init(); } catch (e) { console.warn('동기화 초기화 실패', e); }
+    }
 
     if (!location.hash) {
       try { history.replaceState(null, '', '#/home'); } catch (e) { location.hash = '#/home'; }

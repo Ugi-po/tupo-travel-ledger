@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>투포 여행 가계부</title>
-<meta name="description" content="빅포와 소포의 여행 지출을 한 대의 아이폰·아이패드에서 관리하는 오프라인 여행 가계부">
+<meta name="description" content="빅포와 소포가 각자 아이폰·아이패드에서 함께 쓰는 오프라인 우선 여행 가계부 (가족 코드 동기화)">
 <meta name="theme-color" id="meta-theme" content="#FAF2DF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <!-- default: 상태바는 시스템이 그리는 띠(black-translucent는 흰 글자라 라이트 모드에서 읽기 어려움).
@@ -59,6 +59,9 @@
   <symbol id="i-suitcase" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7.5" width="18" height="12.5" rx="3"/><path d="M8.5 7.5V4.8A1.8 1.8 0 0 1 10.3 3h3.4a1.8 1.8 0 0 1 1.8 1.8v2.7"/><path d="M9.5 12v4M14.5 12v4"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h9.5a3.5 3.5 0 0 0 .5-6.96A5.5 5.5 0 0 0 6.6 9.2 4.4 4.4 0 0 0 7 18Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4H6.5A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-13.7-5.3L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 13.7 5.3L20 16"/><path d="M20 20v-4h-4"/></symbol>
 
   <!-- 카테고리 라인 아이콘 (단색 · stroke 1.75 · 둥근 끝/연결 · fill none) -->
   <symbol id="i-cat-plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8c.8 0 1.45.8 1.45 1.9v5l6.6 3.7v1.95l-6.6-1.9v3.85l2.15 1.55v1.75L12 19.75l-3.6.85v-1.75l2.15-1.55V13.45l-6.6 1.9V13.4l6.6-3.7v-5c0-1.1.65-1.9 1.45-1.9Z"/></symbol>
@@ -92,6 +95,7 @@
 <script src="js/util.js"></script>
 <script src="js/xlsx.js"></script>
 <script src="js/store.js"></script>
+<script src="js/sync.js"></script>
 <script src="js/pdf.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/screens-home.js"></script>

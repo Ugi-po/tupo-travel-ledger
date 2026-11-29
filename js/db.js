@@ -1,12 +1,13 @@
 /* 투포 여행 가계부 — IndexedDB 저장소
- * DB: tupo_travel_ledger_db (version 1)
+ * DB: tupo_travel_ledger_db (version 2)
  * 모든 데이터는 IndexedDB에 저장하며 localStorage는 사용하지 않는다.
+ * v2: 가족 코드 동기화용 sync_pending(업로드 대기) · sync_tombstones(삭제 표시) 스토어 추가.
  */
 (function (global) {
   'use strict';
 
   const DB_NAME = 'tupo_travel_ledger_db';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   let dbPromise = null;
 
   function open() {
@@ -43,7 +44,14 @@
           const s = db.createObjectStore('backups', { keyPath: 'id' });
           s.createIndex('at', 'at');
         }
-        // 향후 마이그레이션 지점: old < 2 등 조건으로 필드 보정.
+        // v2 — 가족 코드 동기화 대기열/삭제 표시
+        if (!db.objectStoreNames.contains('sync_pending')) {
+          db.createObjectStore('sync_pending', { keyPath: 'key' });
+        }
+        if (!db.objectStoreNames.contains('sync_tombstones')) {
+          db.createObjectStore('sync_tombstones', { keyPath: 'key' });
+        }
+        // 향후 마이그레이션 지점: old < 3 등 조건으로 필드 보정.
         void old;
       };
       req.onsuccess = () => {
@@ -125,7 +133,7 @@
 
   /** 전 스토어 초기화(복원/테스트용). 한 트랜잭션에서 처리. */
   async function clearAll() {
-    const names = ['travels', 'expenses', 'cards', 'categories', 'settings', 'backups'];
+    const names = ['travels', 'expenses', 'cards', 'categories', 'settings', 'backups', 'sync_pending', 'sync_tombstones'];
     return write(names, (tx, s) => { names.forEach((n) => s[n].clear()); });
   }
 
