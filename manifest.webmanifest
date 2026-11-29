@@ -12,8 +12,8 @@
     "minimal-ui"
   ],
   "orientation": "any",
-  "background_color": "#F6F4EE",
-  "theme_color": "#F6F4EE",
+  "background_color": "#FAF2DF",
+  "theme_color": "#FAF2DF",
   "categories": [
     "finance",
     "travel",

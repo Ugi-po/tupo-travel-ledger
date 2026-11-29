@@ -156,7 +156,7 @@
         '<button class="mini-btn" data-cdel="' + c.id + '" aria-label="삭제">' + UI.icon('trash') + '</button></div>').join('') +
       '</div><button class="btn ghost wide mt12" data-act="add">' + UI.icon('plus', 'i') + '카테고리 추가</button></div>';
 
-    html += '<div class="info-box mt16" style="background:#f8fafc;border-color:#e5e9f0"><span class="ii">' + UI.icon('alert') + '</span><div><b>현금</b>은 카테고리이자 결제 수단입니다. 식비를 현금으로 냈다면 카테고리 <b>식비</b> + 결제 수단 <b>현금</b>으로 기록하세요.</div></div>';
+    html += '<div class="info-box mt16" style="background:var(--surface-2);border-color:var(--line)"><span class="ii">' + UI.icon('alert') + '</span><div><b>현금</b>은 카테고리이자 결제 수단입니다. 식비를 현금으로 냈다면 카테고리 <b>식비</b> + 결제 수단 <b>현금</b>으로 기록하세요.</div></div>';
 
     return {
       title: '카테고리 관리',
@@ -469,8 +469,8 @@
   /* ---------------- 설정 ---------------- */
   const THEME_OPTIONS = [
     { key: 'system', label: '시스템', icon: 'settings', hint: '기기 설정을 따름' },
-    { key: 'light', label: '라이트', icon: 'sun', hint: '따뜻한 아이보리' },
-    { key: 'dark', label: '다크', icon: 'moon', hint: '차분한 딥올리브' }
+    { key: 'light', label: '라이트', icon: 'sun', hint: '크림·버터옐로우' },
+    { key: 'dark', label: '다크', icon: 'moon', hint: '차콜·허니 포인트' }
   ];
 
   function themeOptions() {
@@ -478,9 +478,9 @@
     return '<div class="theme-seg" id="st-theme">' + THEME_OPTIONS.map((o) =>
       '<button type="button" class="theme-opt' + (cur === o.key ? ' on' : '') + '" data-theme="' + o.key + '" aria-pressed="' + (cur === o.key ? 'true' : 'false') + '">' +
       UI.icon(o.icon) + '<span>' + o.label + '</span>' +
-      '<span class="theme-preview"><span style="background:' + (o.key === 'dark' ? '#1D221F' : '#FFFFFF') + ';border:1px solid var(--line)"></span>' +
-      '<span style="background:' + (o.key === 'dark' ? '#8FC2A8' : '#1E4D3B') + '"></span>' +
-      '<span style="background:' + (o.key === 'dark' ? '#2A302C' : '#F6F4EE') + ';border:1px solid var(--line)"></span></span>' +
+      '<span class="theme-preview"><span style="background:' + (o.key === 'dark' ? '#1E1F22' : '#FFFFFF') + ';border:1px solid var(--line)"></span>' +
+      '<span style="background:' + (o.key === 'dark' ? '#E8B95E' : '#F3C774') + '"></span>' +
+      '<span style="background:' + (o.key === 'dark' ? '#141517' : '#FAF2DF') + ';border:1px solid var(--line)"></span></span>' +
       '</button>').join('') + '</div>';
   }
 

@@ -7,7 +7,7 @@
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
   /* ---------------- 테마 ---------------- */
-  const THEME_META = { light: '#F6F4EE', dark: '#141715' };
+  const THEME_META = { light: '#FAF2DF', dark: '#141517' };
 
   function themePref() {
     const v = (global.Store && Store.state && Store.state.loaded) ? Store.setting('theme', 'system') : 'system';
@@ -46,8 +46,8 @@
     else if (mq.addListener) mq.addListener(onChange);
   }
 
-  const PALETTE_LIGHT = ['#2E5B45', '#D0784A', '#5B87AE', '#8B74A8', '#C0A02E', '#3E7C6A', '#B65E5E', '#7A9A5B', '#A97B5B', '#4F7C8A', '#9C6B8E', '#8A8A5E', '#6F7C74'];
-  const PALETTE_DARK = ['#82BC9F', '#E7A071', '#93B4CE', '#BBA3CF', '#DDC468', '#74C3A6', '#DE9090', '#A9C288', '#CBA080', '#84ADBD', '#BE92B3', '#BABA80', '#9AA8A0'];
+  const PALETTE_LIGHT = ['#1C1D1F', '#E0A63C', '#C4703F', '#6F804F', '#5C7A94', '#8C6A9A', '#B5545A', '#A98545', '#7E8A6B', '#4E7C74', '#C08C7A', '#6B6E8C', '#8A7F6A'];
+  const PALETTE_DARK = ['#EFE6D2', '#EFC06A', '#E39367', '#A9BE82', '#93B7D4', '#C3A6D6', '#E19096', '#D9BC7A', '#AFC2A0', '#8FC9BE', '#E0AE9C', '#A8ADCF', '#C6BBA6'];
 
   function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
   function palette(i) {
