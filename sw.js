@@ -1,5 +1,5 @@
 /* 투포 여행 가계부 — Service Worker (앱 셸 전체 캐싱, 오프라인 동작) */
-const CACHE_NAME = 'tupo-ledger-v1.8.2';
+const CACHE_NAME = 'tupo-ledger-v1.8.3';
 const ASSETS = [
   './',
   'index.html',

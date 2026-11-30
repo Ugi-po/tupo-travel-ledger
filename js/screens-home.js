@@ -105,7 +105,7 @@
       '<a class="menu-tile" href="#/settings"><span class="mi">' + UI.icon('settings') + '</span><span class="mt">설정</span><span class="ms">테마 · 기본값</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.8.2 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.8.3 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',
@@ -151,7 +151,7 @@
     return '<div class="cover-pick' + (url ? ' has' : '') + '" id="tf-cover"' + (url ? ' data-cover="' + U.esc(url) + '"' : '') + '>' +
       '<div class="cp-thumb"></div>' +
       '<div class="cp-body"><div class="cp-title" id="tf-cover-title">' + (url ? '커버 사진 사용 중' : '사진 없음') + '</div>' +
-      '<div class="cp-sub" id="tf-cover-sub">' + (url ? coverSizeText(url) : '고르면 600px로 자동 줄여 저장합니다') + '</div></div>' +
+      '<div class="cp-sub" id="tf-cover-sub">' + (url ? coverSizeText(url) : '고르면 1200px로 자동 줄여 저장합니다') + '</div></div>' +
       '<div class="cp-actions">' +
       '<button type="button" class="cp-btn" id="tf-cover-pick">' + (url ? '바꾸기' : '사진 선택') + '</button>' +
       (url ? '<button type="button" class="cp-btn del" id="tf-cover-del">삭제</button>' : '') +
@@ -159,15 +159,67 @@
       '<input class="file-hidden" id="tf-cover-file" type="file" accept="image/*" aria-label="여행 커버 사진 선택">';
   }
 
-  function coverSizeText(url) {
-    const bytes = Math.round(String(url).length * 0.75);
-    return 'JPEG · 약 ' + Math.max(1, Math.round(bytes / 1024)) + 'KB · 600px 이내';
+  function coverFmtLabel(url) {
+    const m = /^data:image\/([a-z0-9.+-]+)/i.exec(String(url || ''));
+    const kind = m ? m[1].toLowerCase() : '';
+    if (kind === 'webp') return 'WebP';
+    if (kind === 'jpeg' || kind === 'jpg') return 'JPEG';
+    if (kind) return kind.toUpperCase();
+    return '사진';
   }
 
-  /** 사진 → 캔버스 리사이즈(긴 변 600px) + JPEG 압축 → Data URL */
-  const COVER_MAX = 600;
-  const COVER_QUALITY = 0.78;
-  const COVER_MAX_BYTES = 120 * 1024;
+  function coverSizeText(url) {
+    const bytes = Math.round(String(url).length * 0.75);
+    return coverFmtLabel(url) + ' · 약 ' + Math.max(1, Math.round(bytes / 1024)) + 'KB · 1200px 이내';
+  }
+
+  /** 사진 → 캔버스 리사이즈(긴 변 1200px 이내·단계별 축소) + WebP(미지원 시 JPEG) 압축 → Data URL */
+  const COVER_MAX = 1200;
+  const COVER_QUALITY = 0.88;
+  const COVER_MAX_BYTES = 260 * 1024;
+
+  /* 캔버스 WebP 인코딩 지원 여부 — iOS 구버전처럼 WebP를 못 쓰면 PNG로 떨어지므로 JPEG로 대체한다 */
+  const COVER_WEBP = (function () {
+    try {
+      const c = document.createElement('canvas');
+      c.width = 2;
+      c.height = 2;
+      return c.toDataURL('image/webp', 0.8).indexOf('data:image/webp') === 0;
+    } catch (e) { return false; }
+  })();
+  const COVER_TYPE = COVER_WEBP ? 'image/webp' : 'image/jpeg';
+
+  /** 한 단계 그리기 — 매 단계 고품질 스무딩으로 축소해 고대비 선·글자의 계단 현상을 줄인다 */
+  function coverDraw(src, sw, sh, dw, dh) {
+    const canvas = document.createElement('canvas');
+    canvas.width = dw;
+    canvas.height = dh;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, dw, dh);
+    ctx.drawImage(src, 0, 0, sw, sh, 0, 0, dw, dh);
+    return canvas;
+  }
+
+  /** 캔버스 → Data URL (WebP 우선, 260KB를 넘으면 품질을 낮춰 다시 인코딩) */
+  function encodeCover(canvas) {
+    let fmt = COVER_TYPE;
+    let q = COVER_QUALITY;
+    let data = canvas.toDataURL(fmt, q);
+    if (fmt === 'image/webp' && data.indexOf('data:image/webp') !== 0) {
+      fmt = 'image/jpeg';
+      data = canvas.toDataURL(fmt, q);
+    }
+    let guard = 0;
+    while (data.length * 0.75 > COVER_MAX_BYTES && guard < 5) {
+      guard++;
+      q = Math.max(0.6, q - 0.07);
+      data = canvas.toDataURL(fmt, q);
+    }
+    return { data: data, fmt: fmt, quality: q };
+  }
 
   function compressCover(file) {
     return new Promise(function (resolve, reject) {
@@ -186,26 +238,44 @@
           const nw = img.naturalWidth || img.width;
           const nh = img.naturalHeight || img.height;
           if (!nw || !nh) throw new Error('사진 크기를 읽지 못했어요.');
+          // 원본이 1200px 이하면 확대하지 않는다
           const scale = Math.min(1, COVER_MAX / Math.max(nw, nh));
-          const w = Math.max(1, Math.round(nw * scale));
-          const h = Math.max(1, Math.round(nh * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillRect(0, 0, w, h);
-          ctx.drawImage(img, 0, 0, w, h);
-          let q = COVER_QUALITY;
-          let data = canvas.toDataURL('image/jpeg', q);
-          let guard = 0;
-          while (data.length * 0.75 > COVER_MAX_BYTES && guard < 4) {
-            guard++;
-            q = Math.max(0.5, q - 0.1);
-            data = canvas.toDataURL('image/jpeg', q);
+          let w = Math.max(1, Math.round(nw * scale));
+          let h = Math.max(1, Math.round(nh * scale));
+
+          // 단계별 축소: 목표의 2배보다 큰 동안 절반씩 줄여 마지막 한 번만 목표 크기로 그린다
+          let src = img;
+          let srcW = nw;
+          let srcH = nh;
+          while (srcW > w * 2 && srcH > h * 2) {
+            const stepW = Math.max(w, Math.round(srcW / 2));
+            const stepH = Math.max(h, Math.round(srcH / 2));
+            src = coverDraw(src, srcW, srcH, stepW, stepH);
+            srcW = stepW;
+            srcH = stepH;
           }
+          let canvas = coverDraw(src, srcW, srcH, w, h);
+          let out = encodeCover(canvas);
+
+          // 극단적으로 무거운 사진만: 260KB를 넘으면 조금씩 더 줄여 용량 상한을 지킨다
+          let guard = 0;
+          while (out.data.length * 0.75 > COVER_MAX_BYTES && guard < 2 && Math.max(canvas.width, canvas.height) > 600) {
+            guard++;
+            w = Math.max(1, Math.round(canvas.width * 0.8));
+            h = Math.max(1, Math.round(canvas.height * 0.8));
+            canvas = coverDraw(canvas, canvas.width, canvas.height, w, h);
+            out = encodeCover(canvas);
+          }
+
           URL.revokeObjectURL(url);
-          resolve({ dataUrl: data, width: w, height: h, bytes: Math.round(data.length * 0.75) });
+          resolve({
+            dataUrl: out.data,
+            format: out.fmt === 'image/webp' ? 'WebP' : 'JPEG',
+            quality: out.quality,
+            width: canvas.width,
+            height: canvas.height,
+            bytes: Math.round(out.data.length * 0.75)
+          });
         } catch (err) {
           fail(err.message || '사진을 줄이지 못했어요.');
         }
@@ -427,7 +497,7 @@
       if (current) thumb.innerHTML = '<img src="' + U.esc(current) + '" alt="여행 커버 사진 미리보기">';
       else thumb.innerHTML = UI.icon('cat-map');
       title.textContent = current ? '커버 사진 사용 중' : '사진 없음';
-      sub.textContent = current ? coverSizeText(current) : '고르면 600px로 자동 줄여 저장합니다';
+      sub.textContent = current ? coverSizeText(current) : '고르면 1200px로 자동 줄여 저장합니다';
       if (pick) pick.textContent = current ? '바꾸기' : '사진 선택';
       if (current && !del) {
         del = document.createElement('button');
@@ -463,7 +533,7 @@
         const out = await compressCover(file);
         current = out.dataUrl;
         paint();
-        UI.toast('사진을 ' + out.width + '×' + out.height + '로 줄여 담았어요.', 'ok');
+        UI.toast('사진을 ' + out.width + '×' + out.height + ' · ' + out.format + ' ' + Math.max(1, Math.round(out.bytes / 1024)) + 'KB로 담았어요.', 'ok');
       } catch (err) {
         fileEl.value = '';
         UI.toast(err.message, 'err');
