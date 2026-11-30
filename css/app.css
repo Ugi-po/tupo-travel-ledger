@@ -744,9 +744,11 @@ html[data-theme="dark"] .cat-ico { background: var(--tint-d, #262C28); color: va
 
 /* 상단 필터(여행 목록) */
 .search-field { position: relative; }
-.search-field .si { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); }
+.search-field .si { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--muted); pointer-events: none; }
 .search-field .input { padding-left: 40px; border-radius: 14px; }
-/* 지출 목록 키워드 검색 — 지우기 버튼 */
+/* 지출 목록 키워드 검색 — 좌우 여백은 감싸는 .search-row가 맡고,
+   돋보기·지우기 버튼은 입력 칸(테두리) 기준으로 배치한다. */
+.search-row { padding: 0 16px 10px; }
 .search-field.exp-search .si { left: 10px; width: 17px; height: 17px; }
 .search-field.exp-search .input { padding-left: 32px; padding-right: 10px; letter-spacing: -.2px; }
 .search-field.exp-search.has-clear .input { padding-right: 46px; }
@@ -755,7 +757,7 @@ html[data-theme="dark"] .cat-ico { background: var(--tint-d, #262C28); color: va
   -webkit-appearance: none; appearance: none; display: none;
 }
 .search-field .q-clear {
-  position: absolute; right: 26px; top: 50%; transform: translateY(-50%);
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
   width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
   font-size: 18px; line-height: 1; font-weight: 500; color: var(--muted);
   background: var(--surface-3); border: 1px solid var(--line-2);

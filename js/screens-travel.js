@@ -288,12 +288,12 @@
     let html = '<div class="card" style="padding-bottom:6px">' +
       '<div class="list-head"><h2>일자별 지출</h2>' +
       '<select class="select select-sm" id="cat-filter" aria-label="카테고리 선택">' + catOptions + '</select></div>' +
-      '<div class="search-field exp-search' + ((listState.q || '').trim() ? ' has-clear' : '') + '" style="padding:0 16px 10px">' +
+      '<div class="search-row"><div class="search-field exp-search' + ((listState.q || '').trim() ? ' has-clear' : '') + '">' +
       '<span class="si">' + UI.icon('search') + '</span>' +
       '<input class="input" id="exp-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="지출 검색" ' +
       'placeholder="지출 내역·장소·카테고리·메모 검색" value="' + U.esc(listState.q || '') + '">' +
       '<button type="button" class="q-clear" id="exp-q-clear" aria-label="검색어 지우기"' + ((listState.q || '').trim() ? '' : ' hidden') + '>×</button>' +
-      '</div>' +
+      '</div></div>' +
       '<div class="filter-bar"><div class="chips" id="exp-chips">' + chipsHtml(cur) + '</div></div>' +
       '<div id="exp-body" style="padding:0 16px 12px">' + bodyHtml(cur, shown) + '</div>' +
       '</div>';
