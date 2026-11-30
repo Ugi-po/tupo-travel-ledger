@@ -96,6 +96,8 @@
 
   function go(hash) {
     if (!hash) return;
+    // 화면을 옮길 때는 열려 있던 시트·모달을 먼저 닫는다(뒤에 남아 있지 않도록).
+    closeOverlay();
     if (location.hash === hash) { UI.render(); return; }
     location.hash = hash;
   }
@@ -125,7 +127,12 @@
     const root = document.getElementById('overlay-root');
     root.innerHTML = '<div class="overlay" id="overlay"><div class="sheet" role="dialog" aria-modal="true">' + innerHtml + '</div></div>';
     const ov = root.querySelector('.overlay');
-    ov.addEventListener('click', (e) => { if (e.target === ov) closeOverlay(); });
+    ov.addEventListener('click', (e) => {
+      if (e.target === ov) { closeOverlay(); return; }
+      // 시트 안의 화면 이동 링크는 시트를 먼저 닫고 이동한다.
+      const link = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+      if (link) closeOverlay();
+    });
     if (onMount) onMount(root.querySelector('.sheet'));
     return { root: root.querySelector('.sheet'), close: closeOverlay };
   }
@@ -449,5 +456,7 @@
 
   global.UI = UI;
 
-  window.addEventListener('hashchange', () => { UI.render(); });
+  // 뒤로 가기·주소 변경으로 화면이 바뀌어도 이전 화면의 시트가 남지 않게 한다.
+  window.addEventListener('hashchange', () => { closeOverlay(); UI.render(); });
+  window.addEventListener('popstate', () => { closeOverlay(); });
 })(window);
