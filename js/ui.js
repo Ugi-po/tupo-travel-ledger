@@ -94,11 +94,33 @@
     return null;
   }
 
-  function go(hash) {
+  /**
+   * 화면 이동. opts.restore=true 이면 "이전 화면으로 돌아가기"(뒤로·저장/취소/삭제 후 복귀)로 보고
+   * 그 화면에 기억해 둔 스크롤 위치를 되살린다. opts.replace=true 이면 히스토리에 새 칸을 만들지 않고
+   * 현재 칸을 바꾼다(저장 후 수정 화면이 히스토리에 남지 않도록).
+   */
+  function go(hash, opts) {
     if (!hash) return;
     // 화면을 옮길 때는 열려 있던 시트·모달을 먼저 닫는다(뒤에 남아 있지 않도록).
     closeOverlay();
-    if (location.hash === hash) { UI.render(); return; }
+    opts = opts || {};
+    if (location.hash === hash) {
+      navIntent = opts.restore ? 'restore' : '';
+      UI.render();
+      return;
+    }
+    navIntent = opts.restore ? 'restore' : 'forward';
+    if (opts.replace) {
+      try {
+        history.replaceState(null, '', hash);
+      } catch (e) {
+        location.hash = hash;
+        return;
+      }
+      // replaceState는 hashchange를 일으키지 않으므로 직접 그린다.
+      UI.render();
+      return;
+    }
     location.hash = hash;
   }
 
@@ -392,26 +414,163 @@
     const back = bar.querySelector('#nav-back');
     if (back) {
       back.onclick = () => {
-        if (cfg.backTo) go(cfg.backTo);
+        // 뒤로가기는 "돌아가기" — 그 화면에서 보던 위치가 있으면 되살린다.
+        if (cfg.backTo) go(cfg.backTo, { restore: true });
         else if (history.length > 1) history.back();
-        else go('#/home');
+        else go('#/home', { restore: true });
       };
     }
   }
 
-  let lastScroll = {};
+  /* ---------------- 스크롤 위치 기억·복원 ----------------
+   * 목록(일자별 지출·대시보드·여행 목록)에서 항목을 눌러 수정 화면에 들어갔다가
+   * 저장·취소·삭제·뒤로가기로 돌아오면 보던 자리를 그대로 되살린다.
+   * 새로 여는 화면(수정 폼·새 지출·탭 전환)은 언제나 맨 위에서 시작한다.
+   * 실제 스크롤은 #view 컨테이너가 하고, 문서가 스크롤되는 환경도 함께 살핀다. */
+  const SCROLL_TTL = 60 * 60 * 1000; // 1시간이 지난 기억은 쓰지 않는다
+  const SCROLL_MAX = 80;             // 기억하는 화면 수 상한
+  const scrollMemory = Object.create(null);
+  const navStack = [];               // 이 세션에서 지나온 화면 경로(끝이 현재 화면)
+  let navIntent = '';                // go()·popstate가 남긴 이동 의도: forward | restore | pop
   let lastPath = '';
+
+  function pathNow() {
+    let p = (location.hash || '#/home').replace(/^#/, '');
+    if (p === '/' || p === '') p = '/home';
+    return p;
+  }
+
+  function scrollPos() {
+    const v = document.getElementById('view');
+    const a = v ? v.scrollTop : 0;
+    const b = (typeof window.scrollY === 'number') ? window.scrollY : (window.pageYOffset || 0);
+    return Math.max(a || 0, b || 0);
+  }
+
+  function rememberScroll(path, y) {
+    if (!path) return;
+    const v = Math.max(0, Math.round(Number(y) || 0));
+    scrollMemory[path] = { y: v, at: Date.now() };
+    const keys = Object.keys(scrollMemory);
+    if (keys.length > SCROLL_MAX) {
+      keys.sort((a, b) => scrollMemory[a].at - scrollMemory[b].at)
+        .slice(0, keys.length - SCROLL_MAX)
+        .forEach((k) => { delete scrollMemory[k]; });
+    }
+  }
+
+  /** 지금 화면 바로 전에 보던 화면 경로(없으면 ''). 수정 화면이 돌아갈 곳을 정할 때 쓴다. */
+  function previousPath() {
+    const n = navStack.length;
+    return n >= 2 ? navStack[n - 2] : '';
+  }
+
+  function savedScroll(path) {
+    const m = path ? scrollMemory[path] : null;
+    if (!m) return null;
+    if (Date.now() - m.at > SCROLL_TTL) { delete scrollMemory[path]; return null; }
+    return m.y;
+  }
+
+  /** 스크롤을 애니메이션 없이 지정 위치로 옮긴다(CSS scroll-behavior:smooth 무시). */
+  function setScroll(y) {
+    const target = Math.max(0, Math.round(Number(y) || 0));
+    const v = document.getElementById('view');
+    if (v) {
+      const prev = v.style.scrollBehavior;
+      v.style.scrollBehavior = 'auto';
+      v.scrollTop = target;
+      if (typeof v.scrollTo === 'function') {
+        try { v.scrollTo({ top: target, left: 0, behavior: 'auto' }); } catch (e) { v.scrollTop = target; }
+      }
+      if (prev) v.style.scrollBehavior = prev;
+      else v.style.removeProperty('scroll-behavior');
+    }
+    if (typeof window.scrollTo === 'function') {
+      try { window.scrollTo({ top: target, left: 0, behavior: 'auto' }); } catch (e) { try { window.scrollTo(0, target); } catch (e2) { /* noop */ } }
+    }
+  }
+
+  /**
+   * 저장한 위치로 되돌린다 — DOM을 그린 직후 곧바로 한 번, 그리고 폰트·이미지 레이아웃이
+   * 끝나 높이가 달라질 수 있는 몇 프레임 동안 다시 맞춘다(iOS Safari/PWA 포함).
+   * 사용자가 그사이 직접 스크롤하면 즉시 손을 뗀다.
+   */
+  function restoreScroll(path, y) {
+    const target = Math.max(0, Math.round(Number(y) || 0));
+    const EVENTS = ['touchstart', 'touchmove', 'wheel', 'keydown', 'mousedown'];
+    let frames = 0;
+    let canceled = false;
+    const cancel = () => { canceled = true; };
+    EVENTS.forEach((ev) => window.addEventListener(ev, cancel, { passive: true }));
+
+    const alive = () => !canceled && pathNow() === path;
+
+    const finish = () => {
+      EVENTS.forEach((ev) => window.removeEventListener(ev, cancel, { passive: true }));
+      if (alive()) rememberScroll(path, scrollPos());
+    };
+
+    setScroll(target);
+
+    const v = document.getElementById('view');
+    if (v) {
+      const onImg = () => { if (alive()) setScroll(target); };
+      v.querySelectorAll('img').forEach((img) => {
+        if (!img.complete) img.addEventListener('load', onImg, { once: true });
+        img.addEventListener('error', onImg, { once: true });
+      });
+    }
+
+    const step = () => {
+      if (!alive()) { finish(); return; }
+      if (++frames > 8) { finish(); return; }
+      setScroll(target);
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
 
   async function render() {
     if (!Store.state.loaded) return;
     applyTheme();
-    let path = (location.hash || '#/home').replace(/^#/, '');
-    if (path === '/' || path === '') path = '/home';
+    const path = pathNow();
     const found = matchRoute(path);
     const view = document.getElementById('view');
     if (!found) { go('#/home'); return; }
+    if (!view) return;
 
-    if (lastPath === path) lastScroll[path] = view.scrollTop;
+    // 1) 떠나는 화면의 스크롤 위치를 기억한다(같은 화면을 다시 그릴 때도 현재 위치를 기억).
+    const prevPath = lastPath;
+    const prevY = view.scrollTop;
+    if (prevPath) rememberScroll(prevPath, prevY);
+
+    // 2) 이번 이동이 "새 화면"인지 "돌아오기"인지 판정한다.
+    const samePath = prevPath === path;
+    const asked = navIntent;
+    navIntent = '';
+
+    // 방문 스택 갱신 — 의도가 없는 이동(브라우저 뒤로/앞으로)에서 이전 칸으로 돌아가는 것이면 한 칸 당긴다.
+    // 링크 탭·go()처럼 "새로 여는" 이동은 같은 경로를 다시 열어도 새 칸으로 쌓는다(그 뒤의 뒤로가기가 정확해진다).
+    const askedBack = !asked || asked === 'pop';
+    let stackBack = false;
+    if (!samePath) {
+      const n = navStack.length;
+      if (askedBack && n >= 2 && navStack[n - 2] === path) { navStack.pop(); stackBack = true; }
+      else {
+        navStack.push(path);
+        if (navStack.length > SCROLL_MAX) navStack.shift();
+      }
+    }
+
+    // 이동 의도: go()·링크 탭이면 forward, 브라우저 뒤로/앞으로는 스택으로 판단,
+    // 의도가 없으면(주소 직접 변경·이벤트 순서가 다른 브라우저) 스택이 이전 칸이면 뒤로가기로 본다.
+    let intent;
+    if (samePath) intent = asked === 'restore' ? 'restore' : 'same';
+    else if (asked === 'restore') intent = 'restore';
+    else if (asked === 'forward') intent = 'forward';
+    else intent = stackBack ? 'back' : 'forward';
+
     let res;
     try {
       res = found.handler(found.params);
@@ -439,8 +598,20 @@
         toast('화면 준비 중 오류: ' + e.message, 'err');
       }
     }
-    if (lastPath === path && lastScroll[path]) view.scrollTop = lastScroll[path];
-    else view.scrollTop = 0;
+
+    // 3) 스크롤 위치 — 돌아오는 화면은 기억한 자리, 새 화면은 맨 위.
+    let target = 0;
+    let restore = false;
+    if (intent === 'back' || intent === 'restore') {
+      const mem = savedScroll(path);
+      target = mem === null ? 0 : mem;
+      restore = target > 0;
+    } else if (intent === 'same') {
+      target = Math.max(0, Math.round(prevY || 0));
+      restore = target > 0;
+    }
+    if (restore) restoreScroll(path, target);
+    else setScroll(0);
     lastPath = path;
   }
 
@@ -450,13 +621,28 @@
     icon, catIcon, catGlyph, route, go, toast, overlay, closeOverlay, confirm: confirmDialog, alert: alertDialog,
     prompt: promptSheet, formSheet, payerPill, payerFace, payerName, payerLead, mascot, statusChip, emptyState, progressBar,
     backupStatusLine, currentTravelId, render, rerender, tabbarHtml, renderSidebar,
+    scrollPos, setScroll, rememberScroll, savedScroll, previousPath,
     applyTheme, setTheme, themePref, resolvedTheme, isDark, palette, donut,
     get view() { return currentView; }
   };
 
   global.UI = UI;
 
+  // 링크(하단 탭·사이드바·타일 등)를 눌러 화면을 옮기는 것은 "새 화면 열기" — 맨 위에서 시작한다.
+  document.addEventListener('click', (ev) => {
+    const a = ev.target && ev.target.closest ? ev.target.closest('a[href^="#"]') : null;
+    if (!a) return;
+    const href = a.getAttribute('href') || '';
+    if (href === '#' || href === location.hash) return;
+    navIntent = 'forward';
+  }, true);
+
   // 뒤로 가기·주소 변경으로 화면이 바뀌어도 이전 화면의 시트가 남지 않게 한다.
-  window.addEventListener('hashchange', () => { closeOverlay(); UI.render(); });
+  window.addEventListener('hashchange', () => {
+    closeOverlay();
+    if (pathNow() === lastPath) return;   // 이미 그려진 화면
+    UI.render();                          // 이동 의도는 render가 스택으로 판정
+  });
+  // 브라우저 뒤로/앞으로 — 링크 클릭에서도 popstate가 함께 오므로 의도는 render가 방문 스택으로 판정한다.
   window.addEventListener('popstate', () => { closeOverlay(); });
 })(window);

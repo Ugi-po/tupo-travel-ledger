@@ -95,10 +95,22 @@
     return formScreen(t, null, { duplicateOf: e });
   });
 
+  /**
+   * 수정 화면으로 들어오기 직전에 보던 화면 — 저장·취소·삭제 후 그 화면(과 스크롤 위치)으로 돌아간다.
+   * 대시보드의 최근 지출, 지출 목록, 통계의 지출 목록에서 들어올 수 있다. 직접 주소로 연 경우엔 null.
+   */
+  function editReturnPath(t) {
+    const prev = (UI.previousPath && UI.previousPath()) || '';
+    const allowed = ['/travel/' + t.id, '/travel/' + t.id + '/expenses', '/travel/' + t.id + '/stats', '/home'];
+    return allowed.indexOf(prev) >= 0 ? '#' + prev : null;
+  }
+
   function formScreen(t, e, opts) {
     const isEdit = !!e;
     const dupOf = (opts && opts.duplicateOf) || null;
     const isDup = !!dupOf;
+    // 목록으로 돌아갈 곳: 수정이면 들어오기 전 화면, 새 지출이면 기존과 같은 곳.
+    const backPath = (isEdit && editReturnPath(t)) || (isEdit || isDup ? '#/travel/' + t.id + '/expenses' : '#/travel/' + t.id);
     const cats = Store.categoriesOf(t.id);
     const freqCards = Store.frequentCards(t.id, 4);
     const cards = freqCards.concat(Store.sortedCards().filter((c) => !freqCards.some((f) => f.id === c.id)));
@@ -200,14 +212,14 @@
       sub: isDup ? '새 지출로 저장' : t.name,
       tab: 'add',
       hideTab: true,
-      backTo: isEdit || isDup ? '#/travel/' + t.id + '/expenses' : '#/travel/' + t.id,
+      backTo: backPath,
       tight: false,
       html: html,
-      mount: function (el) { mountForm(el, t, e, isEdit, isDup); }
+      mount: function (el) { mountForm(el, t, e, isEdit, isDup, backPath); }
     };
   }
 
-  function mountForm(el, t, e, isEdit, isDup) {
+  function mountForm(el, t, e, isEdit, isDup, backPath) {
     const form = el.querySelector('#expense-form');
     const dateEl = el.querySelector('#ef-date');
     const timeEl = el.querySelector('#ef-time');
@@ -355,7 +367,8 @@
         if (!ok) return;
       }
       clearDraft();
-      UI.go(isEdit ? '#/travel/' + t.id + '/expenses' : '#/travel/' + t.id);
+      // 수정 화면에서 돌아오면 보던 화면의 스크롤 위치를 되살린다(히스토리에도 남기지 않는다).
+      UI.go(backPath, { replace: true, restore: true });
     };
 
     if (isEdit) {
@@ -371,7 +384,7 @@
         await Store.deleteExpense(e.id);
         clearDraft();
         UI.toast('휴지통으로 옮겼어요. 더보기 → 휴지통에서 복구할 수 있어요.', 'ok');
-        UI.go('#/travel/' + t.id + '/expenses');
+        UI.go(backPath, { replace: true, restore: true });
       };
     }
 
@@ -409,7 +422,7 @@
         }, e ? e.id : null);
         clearDraft();
         UI.toast(isEdit ? '수정했어요.' : '저장했어요.', 'ok');
-        UI.go('#/travel/' + t.id + '/expenses');
+        UI.go(isEdit ? backPath : '#/travel/' + t.id + '/expenses', { replace: true, restore: true });
       } catch (err) {
         UI.toast(err.message || String(err), 'err');
         saveBtn.disabled = false;

@@ -105,7 +105,7 @@
       '<a class="menu-tile" href="#/settings"><span class="mi">' + UI.icon('settings') + '</span><span class="mt">설정</span><span class="ms">테마 · 기본값</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.8.3 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.8.4 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',
@@ -638,7 +638,7 @@
         const form = el.querySelector('#travel-form');
         const collect = bindTravelForm(el);
         const cancel = el.querySelector('[data-act="cancel"]');
-        if (cancel) cancel.onclick = () => UI.go('#/home');
+        if (cancel) cancel.onclick = () => UI.go('#/home', { replace: true, restore: true });
         form.onsubmit = async (e) => {
           e.preventDefault();
           const v = collect();
@@ -654,7 +654,7 @@
               coverImage: v.coverImage || null
             });
             UI.toast('여행을 만들었어요.', 'ok');
-            UI.go('#/travel/' + t.id);
+            UI.go('#/travel/' + t.id, { replace: true });
           } catch (err) { UI.toast(err.message, 'err'); }
         };
       }
@@ -674,7 +674,7 @@
       mount: function (el) {
         const form = el.querySelector('#travel-form');
         const collect = bindTravelForm(el);
-        el.querySelector('[data-act="cancel"]').onclick = () => UI.go('#/travel/' + t.id);
+        el.querySelector('[data-act="cancel"]').onclick = () => UI.go('#/travel/' + t.id, { replace: true, restore: true });
         form.onsubmit = async (e) => {
           e.preventDefault();
           const v = collect();
@@ -690,7 +690,7 @@
               coverImage: v.coverImage || null
             });
             UI.toast('저장했어요.', 'ok');
-            UI.go('#/travel/' + t.id);
+            UI.go('#/travel/' + t.id, { replace: true, restore: true });
           } catch (err) { UI.toast(err.message, 'err'); }
         };
       }
