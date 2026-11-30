@@ -367,6 +367,7 @@
         if (!ok) return;
       }
       clearDraft();
+      stopLeaveWatch();
       // 수정 화면에서 돌아오면 보던 화면의 스크롤 위치를 되살린다(히스토리에도 남기지 않는다).
       UI.go(backPath, { replace: true, restore: true });
     };
@@ -383,6 +384,7 @@
         if (!ok) return;
         await Store.deleteExpense(e.id);
         clearDraft();
+        stopLeaveWatch();
         UI.toast('휴지통으로 옮겼어요. 더보기 → 휴지통에서 복구할 수 있어요.', 'ok');
         UI.go(backPath, { replace: true, restore: true });
       };
@@ -421,6 +423,7 @@
           memo: v.memo
         }, e ? e.id : null);
         clearDraft();
+        stopLeaveWatch();
         UI.toast(isEdit ? '수정했어요.' : '저장했어요.', 'ok');
         UI.go(isEdit ? backPath : '#/travel/' + t.id + '/expenses', { replace: true, restore: true });
       } catch (err) {
@@ -430,10 +433,13 @@
       }
     };
 
-    // 화면 이탈 시 임시 보관
-    window.addEventListener('hashchange', function onLeave() {
-      if (document.getElementById('expense-form')) capture();
+    // 화면 이탈 시 임시 보관 — 저장·취소·삭제는 해시가 바뀌지 않는 replace 이동이라
+    // 그 경로에서는 직접 리스너를 떼고, 남아 있어도 이 폼이 이미 화면에서 빠졌으면 건너뛴다.
+    function onLeave() {
+      if (form.isConnected && document.getElementById('expense-form')) capture();
       window.removeEventListener('hashchange', onLeave);
-    });
+    }
+    window.addEventListener('hashchange', onLeave);
+    function stopLeaveWatch() { window.removeEventListener('hashchange', onLeave); }
   }
 })();
