@@ -67,12 +67,14 @@
         const key = U.PAYER_KEYS[p];
         const v = s.byPayer[p] || 0;
         const base = p === '사전 결제' ? s.totalKrw : s.tripKrw;
-        return '<div class="bar-row"><div class="br-top"><div class="br-name">' + UI.payerLead(p, key) +
+        return '<a class="bar-row tap" href="#/travel/' + t.id + '/expenses?payer=' + U.payerSlug(p) + '" aria-label="' + U.esc(p) + ' 지출 목록 보기">' +
+          '<div class="br-top"><div class="br-name">' + UI.payerLead(p, key) +
           (p === '사전 결제' ? ' <span class="badge amber">정산 제외</span>' : '') + '</div>' +
-          '<div class="br-val">' + U.fmtKrw(v) + '<span class="pct">' + (base ? Math.round(v / base * 100) : 0) + '%</span></div></div>' +
-          '<div class="bar-track"><div class="bar-fill ' + key + '" style="width:' + (p === '사전 결제' ? (v ? 100 : 0) : (v / maxPayer * 100)).toFixed(1) + '%"></div></div></div>';
+          '<div class="br-val">' + U.fmtKrw(v) + '<span class="pct">' + (base ? Math.round(v / base * 100) : 0) + '%</span></div>' +
+          '<span class="br-chev">' + UI.icon('chev') + '</span></div>' +
+          '<div class="bar-track"><div class="bar-fill ' + key + '" style="width:' + (p === '사전 결제' ? (v ? 100 : 0) : (v / maxPayer * 100)).toFixed(1) + '%"></div></div></a>';
       }).join('') +
-      '<div class="help">빅포 + 소포 + 공동 비용 = 여행 중 지출 ' + U.fmtKrw(s.tripKrw) + ' · 사전 결제는 여행 전체 총지출에만 포함됩니다.</div>' +
+      '<div class="help">빅포 + 소포 + 공동 비용 = 여행 중 지출 ' + U.fmtKrw(s.tripKrw) + ' · 사전 결제는 여행 전체 총지출에만 포함됩니다. 주체를 누르면 그 지출만 모아 봅니다.</div>' +
       '</div></div>';
 
     /* 3. 날짜별 추이 */

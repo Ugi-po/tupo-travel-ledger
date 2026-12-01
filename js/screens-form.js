@@ -102,7 +102,13 @@
   function editReturnPath(t) {
     const prev = (UI.previousPath && UI.previousPath()) || '';
     const allowed = ['/travel/' + t.id, '/travel/' + t.id + '/expenses', '/travel/' + t.id + '/stats', '/home'];
-    return allowed.indexOf(prev) >= 0 ? '#' + prev : null;
+    if (allowed.indexOf(prev) < 0) return null;
+    // 지출 목록에서 결제 주체로 걸러 보던 중이면 그 필터까지 그대로 돌아간다(v1.8.5).
+    if (prev === '/travel/' + t.id + '/expenses') {
+      const payer = window.ExpenseListState && window.ExpenseListState.payer;
+      if (payer && U.PAYER_SLUGS[payer]) return '#' + prev + '?payer=' + U.PAYER_SLUGS[payer];
+    }
+    return '#' + prev;
   }
 
   function formScreen(t, e, opts) {

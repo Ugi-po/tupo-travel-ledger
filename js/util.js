@@ -25,6 +25,26 @@
   const PAYER_KEYS = {
     '빅포': 'big', '소포': 'small', '공동 비용': 'shared', '사전 결제': 'pre'
   };
+  /* 주소(?payer=)에 쓰는 결제 주체 값 — 짧은 영문 슬러그. 한글 값도 함께 받아 준다. */
+  const PAYER_SLUGS = {
+    '빅포': 'bigpo', '소포': 'sopo', '공동 비용': 'shared', '사전 결제': 'pre'
+  };
+
+  /** 결제 주체 → 주소용 슬러그 (없으면 '') */
+  function payerSlug(payer) {
+    return PAYER_SLUGS[payer] || '';
+  }
+
+  /** 주소의 payer 값(슬러그·한글·키) → 결제 주체 (모르는 값이면 '') */
+  function payerFromParam(value) {
+    const v = String(value === null || value === undefined ? '' : value).trim();
+    if (!v) return '';
+    for (let i = 0; i < PAYERS.length; i++) {
+      const p = PAYERS[i];
+      if (v === p || v === PAYER_SLUGS[p] || v === PAYER_KEYS[p]) return p;
+    }
+    return '';
+  }
 
   const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 
@@ -279,7 +299,8 @@
   }
 
   global.U = {
-    CURRENCIES, PAYERS, TRIP_PAYERS, PAYER_KEYS, WEEK, CAT_STYLE,
+    CURRENCIES, PAYERS, TRIP_PAYERS, PAYER_KEYS, PAYER_SLUGS, WEEK, CAT_STYLE,
+    payerSlug, payerFromParam,
     catStyle, pad2, toISODate, todayISO, nowHHmm, nowISO, parseISODate,
     fmtDateShort, fmtDateLong, fmtDayLong, weekdayOf, fmtDateTime, daysInclusive, addDays,
     currencyInfo, guessCurrency, fxUnitOf, fmtNumber, fmtLocal, fmtKrw, fmtKrwPlain, groupThousands,

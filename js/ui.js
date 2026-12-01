@@ -433,11 +433,33 @@
   const navStack = [];               // 이 세션에서 지나온 화면 경로(끝이 현재 화면)
   let navIntent = '';                // go()·popstate가 남긴 이동 의도: forward | restore | pop
   let lastPath = '';
+  let lastHash = '';                 // 쿼리까지 포함한 마지막 주소(같은 경로의 필터 변경 감지)
 
+  /** 지금 주소의 경로 — 쿼리(?payer=…)는 라우팅에서 제외한다. */
   function pathNow() {
     let p = (location.hash || '#/home').replace(/^#/, '');
+    const qi = p.indexOf('?');
+    if (qi >= 0) p = p.slice(0, qi);
     if (p === '/' || p === '') p = '/home';
     return p;
+  }
+
+  /** 지금 주소의 쿼리 값 — 예: '#/travel/x/expenses?payer=bigpo' → { payer: 'bigpo' } */
+  function queryNow() {
+    const h = location.hash || '';
+    const qi = h.indexOf('?');
+    const out = {};
+    if (qi < 0) return out;
+    h.slice(qi + 1).split('&').forEach((pair) => {
+      if (!pair) return;
+      const eq = pair.indexOf('=');
+      let k = eq < 0 ? pair : pair.slice(0, eq);
+      let v = eq < 0 ? '' : pair.slice(eq + 1).replace(/\+/g, ' ');
+      try { k = decodeURIComponent(k); } catch (e) { /* 잘못된 인코딩은 그대로 */ }
+      try { v = decodeURIComponent(v); } catch (e) { /* 잘못된 인코딩은 그대로 */ }
+      if (!Object.prototype.hasOwnProperty.call(out, k)) out[k] = v;
+    });
+    return out;
   }
 
   function scrollPos() {
@@ -613,12 +635,14 @@
     if (restore) restoreScroll(path, target);
     else setScroll(0);
     lastPath = path;
+    lastHash = location.hash || '';
   }
 
   function rerender() { return render(); }
 
   const UI = {
     icon, catIcon, catGlyph, route, go, toast, overlay, closeOverlay, confirm: confirmDialog, alert: alertDialog,
+    query: queryNow, path: pathNow,
     prompt: promptSheet, formSheet, payerPill, payerFace, payerName, payerLead, mascot, statusChip, emptyState, progressBar,
     backupStatusLine, currentTravelId, render, rerender, tabbarHtml, renderSidebar,
     scrollPos, setScroll, rememberScroll, savedScroll, previousPath,
@@ -638,10 +662,11 @@
   }, true);
 
   // 뒤로 가기·주소 변경으로 화면이 바뀌어도 이전 화면의 시트가 남지 않게 한다.
+  // 같은 경로라도 쿼리(?payer=…)가 달라지면 다시 그린다 — 지출 목록의 결제 주체 필터가 주소를 따라간다.
   window.addEventListener('hashchange', () => {
     closeOverlay();
-    if (pathNow() === lastPath) return;   // 이미 그려진 화면
-    UI.render();                          // 이동 의도는 render가 스택으로 판정
+    if ((location.hash || '') === lastHash) return;   // 이미 그려진 화면
+    UI.render();                                      // 이동 의도는 render가 스택으로 판정
   });
   // 브라우저 뒤로/앞으로 — 링크 클릭에서도 popstate가 함께 오므로 의도는 render가 방문 스택으로 판정한다.
   window.addEventListener('popstate', () => { closeOverlay(); });

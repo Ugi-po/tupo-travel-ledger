@@ -651,6 +651,35 @@ html[data-theme="dark"] .cat-ico { background: var(--tint-d, #262C28); color: va
 .bar-row .br-name .dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
 .bar-row .br-val { font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bar-row .br-val .pct { font-size: 11px; color: var(--muted); font-weight: 600; margin-left: 4px; }
+
+/* 결제 주체 행 — 누르면 그 주체로 걸러진 지출 목록으로 (v1.8.5) */
+a.bar-row.tap {
+  display: block; color: inherit; text-decoration: none; cursor: pointer;
+  margin-left: -9px; margin-right: -9px; padding-left: 9px; padding-right: 9px;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .13s ease, border-radius .13s ease;
+}
+/* 눌렀을 때만 둥근 하이라이트 — 평소에는 기존처럼 직선 구분선을 유지한다. */
+a.bar-row.tap:active { background: var(--surface-2); border-radius: 12px; border-bottom-color: transparent; }
+a.bar-row.tap:focus-visible { outline: 2px solid var(--primary-2); outline-offset: 0; border-radius: 12px; }
+@media (hover: hover) {
+  a.bar-row.tap:hover { background: var(--surface-2); border-radius: 12px; border-bottom-color: transparent; }
+}
+.bar-row .br-chev { width: 15px; height: 15px; flex: none; align-self: center; color: var(--faint); opacity: .85; margin-left: 3px; }
+.bar-row .br-chev svg { width: 15px; height: 15px; }
+
+/* 지출 목록 — 필터 줄 이름표(결제 주체 · 일자)와 칩 */
+.filter-bar .fl { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: -.1px; padding: 9px 2px 5px; }
+.payer-bar .chips { padding-top: 1px; flex-wrap: wrap; overflow: visible; row-gap: 6px; }
+.payer-bar .chip { padding: 8px 12px; min-height: 38px; font-size: 12.5px; }
+.chips-bar { padding-top: 2px; }
+.chips-bar .chips { padding-top: 1px; }
+.payer-chip .pdot { width: 8px; height: 8px; border-radius: 3px; margin-right: 6px; flex: none; }
+.payer-chip .pdot.big { background: var(--big); }
+.payer-chip .pdot.small { background: var(--small); }
+.payer-chip .pdot.shared { background: var(--shared); }
+.payer-chip .pdot.pre { background: var(--pre); }
+.payer-chip.on .pdot { background: var(--on-primary); opacity: .78; box-shadow: none; }
 .bar-track { height: 7px; border-radius: 6px; background: var(--bar-track); margin-top: 8px; overflow: hidden; }
 .bar-fill { height: 100%; border-radius: 6px; background: var(--big); }
 .bar-fill.big { background: var(--bar-big); }

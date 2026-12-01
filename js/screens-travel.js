@@ -3,10 +3,15 @@
   'use strict';
 
   /* 지출 목록 화면의 필터 상태(통계에서 카테고리로 이동할 때 사용) */
-  const listState = { travelId: null, filter: 'all', categoryId: null, q: '' };
+  const listState = { travelId: null, filter: 'all', categoryId: null, payer: '', q: '' };
   window.ExpenseListState = listState;
 
   function payerText(e) { return e.payer || '공동 비용'; }
+
+  /** 지출 목록에서 그 결제 주체만 보는 주소 */
+  function payerHref(travelId, payer) {
+    return '#/travel/' + travelId + '/expenses' + (payer ? '?payer=' + U.payerSlug(payer) : '');
+  }
 
   function expenseItem(e, opts) {
     opts = opts || {};
@@ -100,14 +105,17 @@
       ['빅포', '소포', '공동 비용'].map((p) => {
         const key = U.PAYER_KEYS[p];
         const v = s.byPayer[p] || 0;
-        return '<div class="bar-row"><div class="br-top"><div class="br-name">' + UI.payerLead(p, key) + '</div>' +
-          '<div class="br-val">' + U.fmtKrw(v) + '<span class="pct">' + (s.tripKrw ? Math.round(v / s.tripKrw * 100) : 0) + '%</span></div></div>' +
-          '<div class="bar-track"><div class="bar-fill ' + key + '" style="width:' + (v / maxPayer * 100).toFixed(1) + '%"></div></div></div>';
+        return '<a class="bar-row tap" href="' + payerHref(t.id, p) + '" aria-label="' + U.esc(p) + ' 지출 목록 보기">' +
+          '<div class="br-top"><div class="br-name">' + UI.payerLead(p, key) + '</div>' +
+          '<div class="br-val">' + U.fmtKrw(v) + '<span class="pct">' + (s.tripKrw ? Math.round(v / s.tripKrw * 100) : 0) + '%</span></div>' +
+          '<span class="br-chev">' + UI.icon('chev') + '</span></div>' +
+          '<div class="bar-track"><div class="bar-fill ' + key + '" style="width:' + (v / maxPayer * 100).toFixed(1) + '%"></div></div></a>';
       }).join('') +
-      '<div class="bar-row" style="margin-top:4px;padding-top:14px;border-top:1px dashed var(--line)"><div class="br-top"><div class="br-name"><span class="dot" style="background:var(--pre)"></span>사전 결제 <span class="badge amber" style="margin-left:2px">정산 제외</span></div>' +
-      '<div class="br-val">' + U.fmtKrw(s.preKrw) + '</div></div>' +
-      '<div class="bar-track"><div class="bar-fill pre" style="width:' + (s.preKrw ? 100 : 0) + '%"></div></div></div>' +
-      '<div class="help" style="margin-top:10px">빅포 + 소포 + 공동 비용 = 여행 중 지출. 사전 결제는 총지출에만 더해집니다.</div>' +
+      '<a class="bar-row tap pre-row" href="' + payerHref(t.id, '사전 결제') + '" style="margin-top:4px;padding-top:14px;border-top:1px dashed var(--line)" aria-label="사전 결제 지출 목록 보기">' +
+      '<div class="br-top"><div class="br-name"><span class="dot" style="background:var(--pre)"></span>사전 결제 <span class="badge amber" style="margin-left:2px">정산 제외</span></div>' +
+      '<div class="br-val">' + U.fmtKrw(s.preKrw) + '</div><span class="br-chev">' + UI.icon('chev') + '</span></div>' +
+      '<div class="bar-track"><div class="bar-fill pre" style="width:' + (s.preKrw ? 100 : 0) + '%"></div></div></a>' +
+      '<div class="help" style="margin-top:10px">빅포 + 소포 + 공동 비용 = 여행 중 지출. 사전 결제는 총지출에만 더해집니다. 주체를 누르면 그 지출만 모아 봅니다.</div>' +
       '</div></div>';
 
     // 최근 지출
@@ -202,9 +210,16 @@
       listState.travelId = t.id;
       listState.filter = 'all';
       listState.categoryId = null;
+      listState.payer = '';
       listState.q = '';
     }
     if (typeof listState.q !== 'string') listState.q = '';
+
+    // 대시보드·통계의 결제 주체를 누르면 ?payer= 로 들어온다 — 그 주체로 바로 걸러 보여 준다.
+    // 주소가 이 화면의 결제 주체 필터의 기준이다: 값이 없으면 전체, 모르는 값도 전체.
+    const query = (UI.query && UI.query()) || {};
+    listState.payer = Object.prototype.hasOwnProperty.call(query, 'payer')
+      ? U.payerFromParam(query.payer) : '';
 
     const base = Store.expensesOf(t.id);
     const cats = Store.categoriesOf(t.id);
@@ -225,6 +240,10 @@
       return e.categoryId === listState.categoryId;
     }
 
+    function matchesPayer(e) {
+      return !listState.payer || payerText(e) === listState.payer;
+    }
+
     function matchesQuery(e) {
       const q = (listState.q || '').trim().toLowerCase();
       if (!q) return true;
@@ -234,14 +253,20 @@
 
     function compute() {
       const byCat = base.filter(matchesCategory);
-      const items = byCat.filter(matchesQuery);
+      const byPayer = byCat.filter(matchesPayer);
+      const items = byPayer.filter(matchesQuery);
       const groupsAll = Store.groupByDay(t.id, items);
       const total = items.reduce((a, e) => a + (e.krwConfirmed ? Number(e.krwAmount) || 0 : 0), 0);
       const estimated = items.reduce((a, e) => {
         const v = Store.estimatedKrw(e);
         return a + (v === null ? 0 : v);
       }, 0);
-      return { byCat: byCat, items: items, groupsAll: groupsAll, total: total, estimated: estimated };
+      // 주체 칩의 건수는 카테고리·검색까지 적용한 결과에서 센다(일차 칩 건수와 같은 기준).
+      const searched = byCat.filter(matchesQuery);
+      const payerCounts = { all: searched.length };
+      U.PAYERS.forEach((p) => { payerCounts[p] = 0; });
+      searched.forEach((e) => { payerCounts[payerText(e)] = (payerCounts[payerText(e)] || 0) + 1; });
+      return { byCat: byCat, byPayer: byPayer, items: items, groupsAll: groupsAll, total: total, estimated: estimated, payerCounts: payerCounts };
     }
 
     let cur = compute();
@@ -256,18 +281,36 @@
         '<span class="cnt">' + ch.n + '</span></button>').join('');
     }
 
+    /* 결제 주체 필터 칩 — 전체 / 빅포 / 소포 / 공동 비용 / 사전 결제 */
+    function payerChipsHtml(c) {
+      const chips = [{ key: '', label: '전체', n: c.payerCounts.all }].concat(
+        U.PAYERS.map((p) => ({ key: p, label: p, n: c.payerCounts[p] || 0, dot: U.PAYER_KEYS[p] }))
+      );
+      return chips.map((ch) => '<button type="button" class="chip payer-chip' + (listState.payer === ch.key ? ' on' : '') +
+        '" data-payer="' + U.esc(ch.key) + '" aria-pressed="' + (listState.payer === ch.key ? 'true' : 'false') + '">' +
+        (ch.dot ? '<span class="pdot ' + ch.dot + '"></span>' : '') + U.esc(ch.label) +
+        '<span class="cnt">' + ch.n + '</span></button>').join('');
+    }
+
     function bodyHtml(c, shownGroups) {
       const q = (listState.q || '').trim();
+      const pay = listState.payer;
       let out = '';
       if (shownGroups.length) {
         out += shownGroups.map((g) =>
           '<div class="day-block" data-group="' + g.key + '">' + dayHead(g) +
           '<div class="exp-list">' + g.items.map((e) => expenseItem(e)).join('') + '</div></div>').join('');
       } else if (!c.items.length && base.length) {
+        const emptyTitle = q && pay ? '‘' + U.esc(q) + '’ · ' + U.esc(pay) + ' 지출이 없어요'
+          : q ? '‘' + U.esc(q) + '’ 검색 결과 없음'
+          : pay ? U.esc(pay) + ' 지출이 없어요' : '해당하는 지출이 없어요';
+        const emptySub = q && pay ? '검색어를 지우거나 결제 주체를 전체로 바꿔 보세요.'
+          : q ? '다른 검색어로 찾아보거나 검색어를 지워 보세요.'
+          : pay ? '결제 주체를 바꾸거나 전체로 보세요.' : '다른 일차나 카테고리를 선택해 보세요.';
         out += '<div class="empty" style="padding:28px 8px"><div class="emoji">' + UI.mascot('couple', 'empty-mascot sm') + '</div><div class="et">' +
-          (q ? '‘' + U.esc(q) + '’ 검색 결과 없음' : '해당하는 지출이 없어요') + '</div><div class="es">' +
-          (q ? '다른 검색어로 찾아보거나 검색어를 지워 보세요.' : '다른 일차나 카테고리를 선택해 보세요.') + '</div>' +
-          (q ? '<div class="mt16"><button class="btn sm ghost" data-act="clear-q">검색어 지우기</button></div>' : '') + '</div>';
+          emptyTitle + '</div><div class="es">' + emptySub + '</div>' +
+          (q ? '<div class="mt16"><button class="btn sm ghost" data-act="clear-q">검색어 지우기</button></div>' : '') +
+          (pay ? '<div class="mt16"><button class="btn sm ghost" data-act="clear-payer">전체 보기</button></div>' : '') + '</div>';
       } else if (!c.items.length) {
         out += '<div class="empty" style="padding:28px 8px"><div class="emoji">' + UI.mascot('sopo', 'empty-mascot sm') + '</div><div class="et">지출이 없어요</div>' +
           '<div class="es">여행 중 지출을 기록하면 일자별로 정리됩니다.</div>' +
@@ -278,12 +321,17 @@
       }
       if (c.items.length) {
         const estTxt = c.estimated ? ' · 예상 참고 ' + U.fmtKrw(c.estimated) : '';
-        out += '<div class="list-total" id="exp-total">' + (q
-          ? '검색 ' + c.items.length + '건 · 합계(원화 확정) ' + U.fmtKrw(c.total) + estTxt
-          : '목록 합계(원화 확정) ' + U.fmtKrw(c.total) + ' · ' + c.items.length + '건' + estTxt) + '</div>';
+        const sumTxt = '합계(원화 확정) ' + U.fmtKrw(c.total);
+        let line;
+        if (q) line = (pay ? pay + ' 지출 · ' : '') + '검색 ' + c.items.length + '건 · ' + sumTxt + estTxt;
+        else if (pay) line = pay + ' 지출 ' + c.items.length + '건 · ' + sumTxt + estTxt;
+        else line = '목록 합계(원화 확정) ' + U.fmtKrw(c.total) + ' · ' + c.items.length + '건' + estTxt;
+        out += '<div class="list-total" id="exp-total">' + line + '</div>';
       }
       return out;
     }
+
+    const payerLabel = () => '결제 주체' + (listState.payer ? ' · ' + listState.payer + '만 보는 중' : '');
 
     let html = '<div class="card" style="padding-bottom:6px">' +
       '<div class="list-head"><h2>일자별 지출</h2>' +
@@ -294,21 +342,35 @@
       'placeholder="지출 내역·장소·카테고리·메모 검색" value="' + U.esc(listState.q || '') + '">' +
       '<button type="button" class="q-clear" id="exp-q-clear" aria-label="검색어 지우기"' + ((listState.q || '').trim() ? '' : ' hidden') + '>×</button>' +
       '</div></div>' +
-      '<div class="filter-bar"><div class="chips" id="exp-chips">' + chipsHtml(cur) + '</div></div>' +
+      '<div class="filter-bar payer-bar"><div class="fl" id="exp-payer-label">' + U.esc(payerLabel()) + '</div>' +
+      '<div class="chips" id="exp-payers">' + payerChipsHtml(cur) + '</div></div>' +
+      '<div class="filter-bar chips-bar"><div class="fl">일자</div><div class="chips" id="exp-chips">' + chipsHtml(cur) + '</div></div>' +
       '<div id="exp-body" style="padding:0 16px 12px">' + bodyHtml(cur, shown) + '</div>' +
       '</div>';
+
+    // 모르는 주체 값이면 전체로 보여 주고 주소도 깔끔하게 되돌린다.
+    if (Object.prototype.hasOwnProperty.call(query, 'payer') && !listState.payer) {
+      try { history.replaceState(null, '', payerHref(t.id, '')); } catch (e) { /* 주소는 그대로 둔다 */ }
+    }
+
+    // 통계에서 드릴다운해 들어왔다면 뒤로가기는 통계로 돌아간다.
+    const cameFrom = (UI.previousPath && UI.previousPath()) || '';
+    const backTo = cameFrom === '/travel/' + t.id + '/stats'
+      ? '#/travel/' + t.id + '/stats' : '#/travel/' + t.id;
 
     return {
       title: '지출 목록',
       sub: t.name,
       tab: 'expenses',
-      backTo: '#/travel/' + t.id,
+      backTo: backTo,
       html: html,
       actions: '<a class="icon-btn" href="#/travel/' + t.id + '/new" aria-label="지출 등록">' + UI.icon('plus') + '</a>',
       mount: function (el) {
         const qEl = el.querySelector('#exp-q');
         const clearBtn = el.querySelector('#exp-q-clear');
         const chipsEl = el.querySelector('#exp-chips');
+        const payerEl = el.querySelector('#exp-payers');
+        const payerLabelEl = el.querySelector('#exp-payer-label');
         const bodyEl = el.querySelector('#exp-body');
 
         function refresh() {
@@ -316,6 +378,8 @@
           if (listState.filter !== 'all' && !c.groupsAll.some((g) => g.key === listState.filter)) listState.filter = 'all';
           const groups = listState.filter === 'all' ? c.groupsAll : c.groupsAll.filter((g) => g.key === listState.filter);
           chipsEl.innerHTML = chipsHtml(c);
+          if (payerEl) payerEl.innerHTML = payerChipsHtml(c);
+          if (payerLabelEl) payerLabelEl.textContent = payerLabel();
           bodyEl.innerHTML = bodyHtml(c, groups);
           if (clearBtn) clearBtn.hidden = !(listState.q || '').trim();
           const field = qEl ? qEl.closest('.search-field') : null;
@@ -327,6 +391,17 @@
           refresh();
         }
 
+        /* 결제 주체를 바꾸면 주소(?payer=)도 같이 바꾼다 — 뒤로가기·새로고침에도 같은 화면이 된다. */
+        function setPayer(p) {
+          listState.payer = U.PAYERS.indexOf(p) >= 0 ? p : '';
+          listState.filter = 'all';
+          const hash = payerHref(t.id, listState.payer);
+          if (location.hash !== hash) {
+            try { history.replaceState(null, '', hash); } catch (e) { /* 주소는 그대로 둔다 */ }
+          }
+          UI.render();
+        }
+
         if (qEl) {
           qEl.addEventListener('input', () => setQ(qEl.value));
           qEl.addEventListener('search', () => setQ(qEl.value));
@@ -335,12 +410,16 @@
 
         // 칩·지출 행·빈 상태 버튼은 새로 그려지므로 위임으로 처리한다.
         el.addEventListener('click', (ev) => {
+          const pchip = ev.target.closest('[data-payer]');
+          if (pchip) { setPayer(pchip.getAttribute('data-payer')); return; }
           const chip = ev.target.closest('[data-filter]');
           if (chip) { listState.filter = chip.getAttribute('data-filter'); UI.render(); return; }
           const item = ev.target.closest('[data-exp]');
           if (item) { UI.go('#/travel/' + t.id + '/edit/' + item.getAttribute('data-exp')); return; }
           const clr = ev.target.closest('[data-act="clear-q"]');
-          if (clr) { if (qEl) qEl.value = ''; setQ(''); }
+          if (clr) { if (qEl) qEl.value = ''; setQ(''); return; }
+          const cpay = ev.target.closest('[data-act="clear-payer"]');
+          if (cpay) setPayer('');
         });
 
         const catSel = el.querySelector('#cat-filter');
