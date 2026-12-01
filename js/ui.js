@@ -397,6 +397,46 @@
       '</div>';
   }
 
+  /**
+   * 여행 전환 시트(v1.9.0) — 지출 목록·통계·대시보드 앱바의 여행 제목을 누르면 열린다.
+   * 다른 여행을 고르면 보던 화면 그대로 그 여행으로 이동하고 lastTravelId도 바꾼다.
+   */
+  function openTravelSwitcher(section, currentId) {
+    const list = Store.sortedTravels();
+    if (!list.length) return;
+    const what = section === 'stats' ? '통계' : section === 'expenses' ? '지출 목록' : '대시보드';
+    const rows = list.map((t) => {
+      const st = Store.travelStatus(t);
+      const on = t.id === currentId;
+      const s = Store.summary(t.id);
+      const label = st === 'active' ? '여행 중' : st === 'upcoming' ? '예정' : st === 'ended' ? '종료' : '보관';
+      const badgeCls = st === 'active' ? 'green' : st === 'upcoming' ? 'amber' : 'gray';
+      return '<button type="button" class="list-row travel-sw' + (on ? ' on' : '') + '" data-sw="' + U.esc(t.id) + '"' +
+        (on ? ' aria-current="true"' : '') + '>' +
+        '<div class="lr-main"><div class="lr-title">' + U.esc(t.name) +
+        ' <span class="badge ' + badgeCls + '">' + label + '</span></div>' +
+        '<div class="lr-sub">' + (t.country ? U.esc(t.country) + ' · ' : '') + U.fmtDateShort(t.startDate) + ' – ' + U.fmtDateShort(t.endDate) +
+        ' · ' + U.fmtKrw(s.totalKrw) + '</div></div>' +
+        (on ? '<span class="sw-on">' + icon('check') + '</span>' : '<span class="sw-go">' + icon('chev') + '</span>') +
+        '</button>';
+    }).join('');
+    const body = '<div class="grip"></div><h3>여행 전환</h3>' +
+      '<div class="sheet-sub">다른 여행의 ' + what + '을 보려면 골라 주세요.</div>' +
+      '<div class="list travel-sw-list">' + rows + '</div>' +
+      '<div class="sheet-actions"><button class="btn ghost" data-x="close">닫기</button></div>';
+    const { root } = overlay(body);
+    root.querySelector('[data-x="close"]').onclick = closeOverlay;
+    root.querySelectorAll('[data-sw]').forEach((b) => {
+      b.onclick = async () => {
+        const id = b.getAttribute('data-sw');
+        closeOverlay();
+        if (id === currentId) return;
+        try { await Store.saveSettings({ lastTravelId: id }); } catch (e) { /* 설정 저장이 실패해도 이동은 한다 */ }
+        go('#/travel/' + id + (section === 'travel' ? '' : '/' + section));
+      };
+    });
+  }
+
   function renderAppbar(cfg) {
     const bar = document.getElementById('appbar');
     if (!cfg) cfg = {};
@@ -406,10 +446,23 @@
         '<div class="t2">' + U.esc(cfg.sub || '') + '</div></div></div>' +
         (cfg.actions || '');
     } else {
+      // 여행이 2개 이상이면 여행 제목/부제 영역이 여행 전환 버튼이 된다(▾ 힌트 포함).
+      const canSwitch = !!cfg.switcher && window.Store && Store.state.loaded && Store.sortedTravels().length > 1;
+      const titleWrap = canSwitch
+        ? '<button type="button" class="title-wrap switchable" id="nav-switch" style="flex:1" aria-haspopup="dialog" aria-label="' +
+          U.esc(cfg.title || '') + ' · 여행 전환">' +
+          '<span class="t1">' + U.esc(cfg.title || '') + '</span>' +
+          '<span class="t2"><span class="t2n">' + U.esc(cfg.sub || '') + '</span>' + icon('down', 'sw-chev') + '</span></button>'
+        : '<div class="title-wrap" style="flex:1"><div class="t1">' + U.esc(cfg.title || '') + '</div>' +
+          (cfg.sub ? '<div class="t2">' + U.esc(cfg.sub) + '</div>' : '') + '</div>';
       bar.innerHTML = (cfg.back === false ? '' : '<button class="back-btn" id="nav-back" aria-label="뒤로">' + icon('back') + '</button>') +
-        '<div class="title-wrap" style="flex:1"><div class="t1">' + U.esc(cfg.title || '') + '</div>' +
-        (cfg.sub ? '<div class="t2">' + U.esc(cfg.sub) + '</div>' : '') + '</div>' +
+        titleWrap +
         (cfg.actions || '');
+      const sw = bar.querySelector('#nav-switch');
+      if (sw) {
+        const currentId = cfg.travelId || currentTravelId();
+        sw.onclick = () => openTravelSwitcher(cfg.switcher, currentId);
+      }
     }
     const back = bar.querySelector('#nav-back');
     if (back) {
@@ -602,7 +655,7 @@
     }
     if (!res) { go('#/home'); return; }
 
-    renderAppbar(res.appbar || { title: res.title, sub: res.sub, back: res.back, backTo: res.backTo, brand: res.brand, actions: res.actions });
+    renderAppbar(res.appbar || { title: res.title, sub: res.sub, back: res.back, backTo: res.backTo, brand: res.brand, actions: res.actions, switcher: res.switcher, travelId: res.travelId });
     renderSidebar(res.tab);
     const tabEl = document.getElementById('tabbar');
     if (res.hideTab) {
@@ -642,7 +695,7 @@
 
   const UI = {
     icon, catIcon, catGlyph, route, go, toast, overlay, closeOverlay, confirm: confirmDialog, alert: alertDialog,
-    query: queryNow, path: pathNow,
+    query: queryNow, path: pathNow, openTravelSwitcher,
     prompt: promptSheet, formSheet, payerPill, payerFace, payerName, payerLead, mascot, statusChip, emptyState, progressBar,
     backupStatusLine, currentTravelId, render, rerender, tabbarHtml, renderSidebar,
     scrollPos, setScroll, rememberScroll, savedScroll, previousPath,

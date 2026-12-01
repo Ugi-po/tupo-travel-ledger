@@ -207,6 +207,29 @@ html[data-theme="dark"] .side-brand .logo {
 }
 .appbar .appbar-btn svg { width: 16px; height: 16px; }
 
+/* 여행 전환(v1.9.0) — 제목/부제 영역을 누르면 여행 전환 시트 */
+.appbar .title-wrap.switchable {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  min-width: 0; max-width: 100%; margin: 0; padding: 0;
+  background: none; border: 0; border-radius: 10px; font: inherit; color: inherit;
+  text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.appbar .title-wrap.switchable .t1,
+.appbar .title-wrap.switchable .t2 { max-width: 100%; }
+.appbar .title-wrap.switchable .t2 { display: flex; align-items: center; gap: 3px; }
+.appbar .title-wrap.switchable .t2n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appbar .title-wrap.switchable .sw-chev { width: 12px; height: 12px; flex: none; margin-top: 1px; opacity: .9; }
+.appbar .title-wrap.switchable:active { opacity: .6; }
+
+/* 여행 전환 시트 — 현재 여행 표시(체크)·다른 여행(›) */
+.travel-sw-list .list-row { width: 100%; }
+.travel-sw-list .list-row.on { background: var(--primary-soft); }
+.travel-sw-list .sw-on { width: 18px; height: 18px; flex: none; color: var(--primary-2); display: grid; place-items: center; }
+.travel-sw-list .sw-on svg { width: 16px; height: 16px; }
+.travel-sw-list .sw-go { width: 18px; height: 18px; flex: none; color: var(--faint); display: grid; place-items: center; }
+.travel-sw-list .sw-go svg { width: 15px; height: 15px; }
+.travel-sw-list .lr-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
 /* 본문 */
 .view {
   flex: 1;

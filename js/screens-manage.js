@@ -19,12 +19,12 @@
         '</a>';
     }
 
+    // 여행 관리 — 2×2 타일(카테고리·원화 미확정·카드·휴지통). 여행 목록은 홈 상단·전체 보기·사이드바로 바로 간다(v1.9.0).
     html += '<div class="section" style="margin-top:0"><div class="section-head"><h2>여행 관리</h2></div><div class="menu-grid">' +
-      '<a class="menu-tile" href="#/travels"><span class="mi">' + UI.icon('suitcase') + '</span><span class="mt">여행 목록</span><span class="ms">' + Store.state.travels.length + '개 · 검색 · 정렬</span></a>' +
       (t ?
         '<a class="menu-tile" href="#/travel/' + t.id + '/categories"><span class="mi">' + UI.icon('tag') + '</span><span class="mt">카테고리 관리</span><span class="ms">' + Store.categoriesOf(t.id).length + '개 · 순서 변경</span></a>' +
         '<a class="menu-tile warn" href="#/travel/' + t.id + '/unconfirmed"><span class="mi">' + UI.icon('cash') + '</span><span class="mt">원화 미확정</span><span class="ms">' + Store.summary(t.id).unconfirmedCount + '건</span></a>'
-        : '<a class="menu-tile" href="#/travel/new"><span class="mi">' + UI.icon('plus') + '</span><span class="mt">여행 만들기</span><span class="ms">먼저 여행을 만들어 주세요</span></a>') +
+        : '<a class="menu-tile" href="#/travel/new" style="grid-column:1/-1"><span class="mi">' + UI.icon('plus') + '</span><span class="mt">여행 만들기</span><span class="ms">먼저 여행을 만들어 주세요 · 카테고리와 원화 미확정은 여행을 만든 뒤에 쓸 수 있어요</span></a>') +
       '<a class="menu-tile" href="#/cards"><span class="mi">' + UI.icon('card') + '</span><span class="mt">카드 관리</span><span class="ms">' + g.cardCount + '개 등록됨</span></a>' +
       '<a class="menu-tile" href="#/trash"><span class="mi">' + UI.icon('trash') + '</span><span class="mt">휴지통</span><span class="ms">' + g.trashCount + '건 · 복구 가능</span></a>' +
       '</div></div>';
@@ -42,7 +42,7 @@
       '<a class="menu-tile" href="#/guide"><span class="mi">' + UI.icon('home') + '</span><span class="mt">설치 안내</span><span class="ms">홈 화면에 추가하기</span></a>' +
       '</div></div>';
 
-    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.8.6 (PWA)</span></div>' +
+    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.9.0 (PWA)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">저장 위치</span><span class="v">IndexedDB · 연결 시 Supabase</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">서버 · 로그인</span><span class="v">가족 코드(선택)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">오프라인</span><span class="v">' + (navigator.onLine ? '온라인' : '오프라인에서도 동작') + '</span></div></div>' +
@@ -700,7 +700,7 @@
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.8.6 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.9.0 · 홈·더보기 정리와 여행 전환 시트 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
 
     return {
       title: '앱 설정',

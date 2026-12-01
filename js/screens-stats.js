@@ -22,7 +22,8 @@
 
     if (!hasData) {
       html += '<div class="card pad">' + UI.emptyState(UI.mascot('couple', 'empty-mascot'), '아직 통계가 없어요', '지출을 기록하면 카테고리·날짜·카드별 통계가 자동으로 만들어집니다.', '<a class="btn primary" href="#/travel/' + t.id + '/new">지출 기록</a>') + '</div>';
-      return { title: '통계', sub: t.name, tab: 'stats', backTo: '#/travel/' + t.id, html: html };
+      return { title: '통계', sub: t.name, tab: 'stats', backTo: '#/travel/' + t.id, html: html,
+        switcher: 'stats', travelId: t.id };
     }
 
     /* 1. 카테고리별 지출 — 도넛 */
@@ -143,6 +144,8 @@
       tab: 'stats',
       backTo: '#/travel/' + t.id,
       html: html,
+      switcher: 'stats',
+      travelId: t.id,
       mount: function (el) {
         el.querySelectorAll('[data-cat]').forEach((b) => {
           b.onclick = () => {

@@ -7,7 +7,7 @@
     const st = Store.travelStatus(t);
     const statusLabel = st === 'active' ? '여행 중' : st === 'upcoming' ? '예정' : st === 'ended' ? '종료' : '보관';
     const days = U.daysInclusive(t.startDate, t.endDate);
-    return '<a class="trip-card' + (t.coverImage ? ' has-cover' : '') + '" href="#/travel/' + t.id + '">' +
+    return '<a class="trip-card' + (t.coverImage ? ' has-cover' : '') + '" href="#/travel/' + t.id + '" data-trip="' + t.id + '">' +
       (t.coverImage ? '<div class="tc-cover"><img src="' + U.esc(t.coverImage) + '" alt="" loading="lazy"></div>' : '') +
       '<div class="tc-top">' +
       '<div class="tc-name">' + U.esc(t.name) + '</div>' +
@@ -28,7 +28,6 @@
     const travels = Store.sortedTravels();
     const live = travels.filter((t) => !t.archived);
     const archived = travels.filter((t) => t.archived);
-    const g = Store.globalStats();
     const bs = UI.backupStatusLine();
 
     let html = '';
@@ -81,10 +80,18 @@
           '<a class="link-btn" href="#/unconfirmed">보기</a></div>';
       }
 
-      html += '<div class="section" style="margin-top:4px"><div class="section-head"><h2>내 여행</h2>' +
-        '<a class="link" href="#/travels">전체 보기 ' + live.length + '개</a></div>' +
-        '<div class="trip-grid">' + live.map(tripCard).join('') + '</div>' +
-        '<a class="btn ghost wide mt12" href="#/travel/new">' + UI.icon('plus', 'i') + '새 여행 만들기</a></div>';
+      // 대표 여행(feat)은 위 히어로 카드에 이미 보이므로 「내 여행」 목록에서 뺀다(v1.9.0).
+      const rest = feat ? live.filter((t) => t.id !== feat.id) : live;
+      if (rest.length) {
+        html += '<div class="section" style="margin-top:4px"><div class="section-head"><h2>내 여행</h2>' +
+          '<a class="link" href="#/travels">전체 보기 ' + live.length + '개</a></div>' +
+          '<div class="trip-grid">' + rest.map(tripCard).join('') + '</div>' +
+          '<a class="btn ghost wide mt12" href="#/travel/new">' + UI.icon('plus', 'i') + '새 여행 만들기</a></div>';
+      } else {
+        // 남는 여행이 없으면 카드 목록 없이 「새 여행 만들기」만 깔끔하게 둔다.
+        html += '<div class="section" style="margin-top:4px"><a class="btn ghost wide" href="#/travel/new">' +
+          UI.icon('plus', 'i') + '새 여행 만들기</a></div>';
+      }
 
       if (archived.length) {
         html += '<div class="section"><div class="section-head"><h2>보관함</h2><span class="sub">' + archived.length + '개</span></div>' +
@@ -92,20 +99,7 @@
       }
     }
 
-    html += '<div class="section"><div class="section-head"><h2>데이터</h2></div>' +
-      '<div class="card pad">' +
-      '<div class="kv"><span class="k">' + UI.icon('db', 'i') + ' 저장된 지출</span><span class="v">' + g.expenseCount + '건 · 카드 ' + g.cardCount + '개</span></div>' +
-      '<div class="kv"><span class="k">' + UI.icon('shield', 'i') + ' 자동 백업</span><span class="v"><span class="badge ' + bs.cls + '">' + (bs.ok === true ? '성공' : bs.ok === false ? '실패' : '기록 없음') + '</span></span></div>' +
-      '<div class="kv"><span class="k">' + UI.icon('alert', 'i') + ' 원화 미확정</span><span class="v">' + g.unconfirmedCount + '건</span></div>' +
-      '<div class="kv"><span class="k">' + UI.icon('trash', 'i') + ' 휴지통</span><span class="v">' + g.trashCount + '건</span></div></div>' +
-      '<div class="menu-grid mt12">' +
-      '<a class="menu-tile" href="#/travels"><span class="mi">' + UI.icon('suitcase') + '</span><span class="mt">여행 목록</span><span class="ms">진행 중 · 예정 · 종료</span></a>' +
-      '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행 한 번에</span></a>' +
-      '<a class="menu-tile" href="#/backup"><span class="mi">' + UI.icon('download') + '</span><span class="mt">백업 · 복원</span><span class="ms">JSON으로 안전하게</span></a>' +
-      '<a class="menu-tile" href="#/settings"><span class="mi">' + UI.icon('settings') + '</span><span class="mt">설정</span><span class="ms">테마 · 기본값</span></a>' +
-      '</div></div>';
-
-    html += '<div class="dev-note">투포 여행 가계부 v1.8.6 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.9.0 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',

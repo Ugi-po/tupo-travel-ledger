@@ -142,6 +142,8 @@
       tab: 'home',
       backTo: '#/home',
       html: html,
+      switcher: 'travel',
+      travelId: t.id,
       actions: '<button class="icon-btn" data-act="menu" aria-label="여행 메뉴">' + UI.icon('more') + '</button>',
       mount: function (el) {
         const exportBtn = el.querySelector('[data-act="export"]');
@@ -364,6 +366,8 @@
       tab: 'expenses',
       backTo: backTo,
       html: html,
+      switcher: 'expenses',
+      travelId: t.id,
       actions: '<a class="icon-btn" href="#/travel/' + t.id + '/new" aria-label="지출 등록">' + UI.icon('plus') + '</a>',
       mount: function (el) {
         const qEl = el.querySelector('#exp-q');
