@@ -28,11 +28,11 @@
       (est === null ? '' : '<div class="exp-est">예상 약 ' + U.fmtKrw(est) + '</div>');
     const local = e.currency === 'KRW' ? '' : '<div class="exp-local">' + U.fmtLocal(e.localAmount, e.currency) + '</div>';
     const deletedTag = e.deleted ? '<span class="badge gray">삭제됨</span>' : '';
-    const preTag = e.payer === '사전 결제' ? UI.payerPill(e.payer) : '';
+    // 결제 주체는 아래 보조 줄(카테고리 · 장소 · 결제 주체)에만 표시한다(v1.8.6).
     return '<button class="exp-item ' + (e.deleted ? 'deleted' : '') + '" data-exp="' + e.id + '"' + (opts.disabled ? ' disabled' : '') + '>' +
       UI.catIcon(catName) +
       '<div class="exp-mid">' +
-      '<div class="exp-title"><span class="tt">' + U.esc(e.title) + '</span>' + preTag + deletedTag + '</div>' +
+      '<div class="exp-title"><span class="tt">' + U.esc(e.title) + '</span>' + deletedTag + '</div>' +
       '<div class="exp-sub">' + subParts.join('<span class="sep">·</span>') + '</div>' +
       '</div>' +
       '<div class="exp-right">' + right + local + '</div></button>';
