@@ -371,7 +371,7 @@ html[data-theme="dark"] .tabbar .tab.add {
 /* ============================================================
    5. 공통
    ============================================================ */
-.section { margin-top: 22px; }
+.section { margin-top: 22px; min-width: 0; max-width: 100%; }
 .section:first-child { margin-top: 0; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 4px 10px; }
 .section-head h2 { font-size: 15.5px; font-weight: 750; letter-spacing: -.3px; }
@@ -384,6 +384,8 @@ html[data-theme="dark"] .tabbar .tab.add {
   box-shadow: var(--shadow);
   border: 1px solid var(--line-2);
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 .card.pad { padding: 17px; }
 .card + .card { margin-top: 12px; }
@@ -590,22 +592,25 @@ a.btn { text-decoration: none; }
 .exp-item:last-child { border-bottom: none; }
 .exp-item:active { background: var(--surface-2); }
 .cat-ico {
-  width: 44px; height: 44px; border-radius: 13px; flex: none;
+  width: 38px; height: 38px; border-radius: 11px; flex: none;
   display: grid; place-items: center;
   background: var(--tint, #EFEBE6); color: var(--cat-ink, #6B6660);
 }
-.cat-ico svg { width: 22px; height: 22px; }
+.cat-ico svg { width: 19px; height: 19px; }
 html[data-theme="dark"] .cat-ico { background: var(--tint-d, #262C28); color: var(--cat-ink-d, #B3ADA3); }
 /* 한 줄(칩·텍스트) 안에 들어가는 작은 카테고리 아이콘 — 주변 글자색을 따른다 */
 .cat-glyph { width: 16px; height: 16px; }
 /* 칩 안의 아이콘(카테고리·카드·현금)은 글자와 간격을 둔다 */
 .chip > svg { margin-right: 5px; }
-.exp-ico { width: 44px; height: 44px; border-radius: 13px; flex: none; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-2); font-size: 18px; font-weight: 800; }
+.exp-ico { width: 38px; height: 38px; border-radius: 11px; flex: none; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-2); font-size: 16px; font-weight: 800; }
 .exp-mid { flex: 1; min-width: 0; }
 .exp-title { font-size: 15px; font-weight: 680; letter-spacing: -.25px; display: flex; align-items: center; gap: 5px; }
 .exp-title .tt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .exp-sub { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; gap: 5px; align-items: center; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
 .exp-sub > span { overflow: hidden; text-overflow: ellipsis; }
+/* 보조 줄에서 카테고리 이름과 결제 주체는 끝까지 보이고, 긴 장소·메모만 줄어들게 한다 */
+.exp-sub > span:first-child, .exp-sub > span:last-child, .exp-sub > .sep { flex: 0 0 auto; }
+.exp-sub > span:not(:first-child):not(:last-child):not(.sep) { flex: 0 1 auto; min-width: 0; }
 .exp-sub .sep { color: var(--faint); flex: none; }
 .exp-right { text-align: right; flex: none; max-width: 45%; }
 .exp-krw { font-size: 15.5px; font-weight: 760; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
@@ -670,9 +675,10 @@ html[data-theme="dark"] .cat-ico { background: var(--tint-d, #262C28); color: va
 .bar-row { padding: 12px 0; border-bottom: 1px solid var(--line-2); }
 .bar-row:last-child { border-bottom: none; }
 .bar-row .br-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.bar-row .br-name { font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.bar-row .br-name { font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; overflow: hidden; white-space: nowrap; }
+.bar-row .br-name > .badge { flex: none; }
 .bar-row .br-name .dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
-.bar-row .br-val { font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar-row .br-val { font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; flex: 0 0 auto; }
 .bar-row .br-val .pct { font-size: 11px; color: var(--muted); font-weight: 600; margin-left: 4px; }
 
 /* 결제 주체 행 — 누르면 그 주체로 걸러진 지출 목록으로 (v1.8.5) */
@@ -751,7 +757,7 @@ a.bar-row.tap:focus-visible { outline: 2px solid var(--primary-2); outline-offse
 .input-group { display: flex; gap: 8px; align-items: stretch; }
 .input-group .select { flex: none; width: 126px; }
 .input-group .input { flex: 1; }
-.help { font-size: 11.5px; color: var(--muted); margin: 6px 2px 0; line-height: 1.5; }
+.help { font-size: 11.5px; color: var(--muted); margin: 6px 2px 0; line-height: 1.5; word-break: keep-all; overflow-wrap: break-word; }
 .field { margin-top: 14px; }
 .field:first-child { margin-top: 0; }
 .field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
@@ -1018,10 +1024,11 @@ table.imp td.msg { white-space: normal; min-width: 120px; color: var(--muted); }
 .history-item .h-ch .arrow { color: var(--faint); margin: 0 4px; }
 .dev-note { font-size: 10.5px; color: var(--faint); text-align: center; margin-top: 28px; }
 .tap-row { cursor: pointer; }
-.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; min-width: 0; max-width: 100%; }
 .scroll-x::-webkit-scrollbar { display: none; }
 .fade-in { animation: fadeIn .2s ease; }
-.cols { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.cols > * { min-width: 0; max-width: 100%; }
 
 /* ============================================================
    16. 반응형 — 태블릿(세로/가로), 데스크톱
@@ -1039,7 +1046,7 @@ table.imp td.msg { white-space: normal; min-width: 120px; color: var(--muted); }
   .menu-grid { grid-template-columns: repeat(3, 1fr); }
   .map-grid { grid-template-columns: 1fr 1fr; column-gap: 18px; }
   .trip-grid { grid-template-columns: repeat(2, 1fr); }
-  .cols { grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   .cols .section { margin-top: 0; }
   .exp-item { padding: 13px 16px; }
   .day-head { padding: 11px 16px; }
@@ -1065,7 +1072,7 @@ table.imp td.msg { white-space: normal; min-width: 120px; color: var(--muted); }
   .form-sticky { max-width: 1080px; padding-left: 32px; padding-right: 32px; }
   .toast-wrap { bottom: 28px; }
   .trip-grid { grid-template-columns: repeat(2, 1fr); }
-  .cols.wide { grid-template-columns: 1.15fr .85fr; }
+  .cols.wide { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
   .hero .hero-total { font-size: 44px; }
 }
 
@@ -1085,8 +1092,8 @@ table.imp td.msg { white-space: normal; min-width: 120px; color: var(--muted); }
   .hero { padding: 16px; border-radius: 20px; }
   .hero .hero-total { font-size: 30px; }
   .exp-item { gap: 10px; padding: 11px 12px; }
-  .cat-ico { width: 40px; height: 40px; }
-  .cat-ico svg { width: 20px; height: 20px; }
+  .cat-ico { width: 34px; height: 34px; border-radius: 10px; }
+  .cat-ico svg { width: 17px; height: 17px; }
   .exp-title { font-size: 14.5px; }
   .exp-krw { font-size: 14.5px; }
   .trip-card { padding: 14px; }
