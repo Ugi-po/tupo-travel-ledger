@@ -42,7 +42,7 @@
       '<a class="menu-tile" href="#/guide"><span class="mi">' + UI.icon('home') + '</span><span class="mt">설치 안내</span><span class="ms">홈 화면에 추가하기</span></a>' +
       '</div></div>';
 
-    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.9.1 (PWA)</span></div>' +
+    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.9.2 (PWA)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">저장 위치</span><span class="v">IndexedDB · 연결 시 Supabase</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">서버 · 로그인</span><span class="v">가족 코드(선택)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">오프라인</span><span class="v">' + (navigator.onLine ? '온라인' : '오프라인에서도 동작') + '</span></div></div>' +
@@ -700,7 +700,7 @@
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.9.1 · 통계 가로 잘림 수정·지출 목록 아이콘 축소 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.9.2 · 통계 섹션 세로 간격 22px 통일 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
 
     return {
       title: '앱 설정',

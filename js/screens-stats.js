@@ -129,7 +129,7 @@
         : '<div class="help">모든 지출의 원화 금액이 확정되었습니다.</div>') +
       '</div>';
 
-    html += '<div class="cols mt16">' + payerCard + dateCard + '</div>' +
+    html += '<div class="cols">' + payerCard + dateCard + '</div>' +
       '<div class="cols">' + cardsCard + curCard + '</div>' +
       summaryCard;
 
