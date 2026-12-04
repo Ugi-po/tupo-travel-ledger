@@ -358,25 +358,192 @@
     ];
   }
 
-  /* 하단 독 — 리퀴드 글래스 캡슐(4탭) + 분리된 원형 + 버튼 */
-  function tabbarHtml(active) {
+  /* 하단 독 — 리퀴드 글래스 캡슐(4탭) + 분리된 원형 + 버튼
+     v1.9.3: 캡슐 안에 활성 탭을 따라 미끄러지는 단일 유리 렌즈(.tab-indicator)를 둔다. */
+  const TAB_KEYS = ['home', 'expenses', 'stats', 'more'];
+
+  function tabModel() {
     const tid = currentTravelId();
     const expHref = tid ? '#/travel/' + tid + '/expenses' : '#/travel/new';
     const statHref = tid ? '#/travel/' + tid + '/stats' : '#/travel/new';
     const addHref = tid ? '#/travel/' + tid + '/new' : '#/travel/new';
-    const items = [
-      { key: 'home', href: '#/home', icon: 'home', label: '홈' },
-      { key: 'expenses', href: expHref, icon: 'list', label: '지출' },
-      { key: 'stats', href: statHref, icon: 'chart', label: '통계' },
-      { key: 'more', href: '#/more', icon: 'more', label: '더보기' }
-    ];
+    return {
+      addHref: addHref,
+      items: [
+        { key: 'home', href: '#/home', icon: 'home', label: '홈' },
+        { key: 'expenses', href: expHref, icon: 'list', label: '지출' },
+        { key: 'stats', href: statHref, icon: 'chart', label: '통계' },
+        { key: 'more', href: '#/more', icon: 'more', label: '더보기' }
+      ]
+    };
+  }
+
+  function tabbarHtml(active) {
+    const model = tabModel();
     return '<div class="tab-dock">' +
       '<div class="tab-pill">' +
-      items.map((it) => '<a class="tab' + (active === it.key ? ' active' : '') + '" href="' + it.href + '"' +
+      '<div class="tab-indicator" aria-hidden="true"></div>' +
+      model.items.map((it) => '<a class="tab' + (active === it.key ? ' active' : '') + '" href="' + it.href + '" draggable="false"' +
         (active === it.key ? ' aria-current="page"' : '') + '>' + icon(it.icon) + '<span>' + it.label + '</span></a>').join('') +
       '</div>' +
-      '<a class="tab add" href="' + addHref + '" aria-label="지출 추가">' + icon('plus') + '</a>' +
+      '<a class="tab add" href="' + model.addHref + '" aria-label="지출 추가" draggable="false">' + icon('plus') + '</a>' +
       '</div>';
+  }
+
+  /* ---- 하단 독: 유리 렌즈 이동 · DOM 재사용 · 손가락 드래그 ---- */
+  let ignoreTabClickUntil = 0;
+
+  function tabLinks(pill) {
+    return Array.prototype.slice.call(pill.querySelectorAll('a.tab'));
+  }
+
+  function placeIndicator(activeKey, immediate) {
+    const tabEl = document.getElementById('tabbar');
+    if (!tabEl) return;
+    const pill = tabEl.querySelector('.tab-pill');
+    if (!pill) return;
+    const ind = pill.querySelector('.tab-indicator');
+    const links = tabLinks(pill);
+    if (!ind || !links.length) return;
+    const idx = TAB_KEYS.indexOf(activeKey);
+    const a = idx >= 0 ? links[idx] : null;
+    if (!a) { ind.style.opacity = '0'; return; }
+    const w = a.offsetWidth || Math.round((pill.clientWidth - 12) / links.length);
+    const x = a.offsetLeft;
+    ind.style.width = Math.round(w) + 'px';
+    ind.style.opacity = '1';
+    ind.classList.remove('is-dragging');
+    if (immediate) {
+      ind.style.transition = 'none';
+      ind.style.translate = Math.round(x) + 'px';
+      void ind.offsetWidth;            // 즉시 자리 잡기(애니메이션 없이)
+      ind.style.transition = '';
+      return;
+    }
+    if (ind.style.translate === Math.round(x) + 'px') return;
+    ind.style.translate = Math.round(x) + 'px';
+    ind.classList.remove('is-sliding');
+    void ind.offsetWidth;              // 애니메이션 재시작
+    ind.classList.add('is-sliding');
+    clearTimeout(ind._wobble);
+    ind._wobble = setTimeout(() => ind.classList.remove('is-sliding'), 540);
+  }
+
+  /** 드래그 — 손가락을 따라 렌즈가 움직이고, 놓은 자리에서 가장 가까운 탭으로 이동 */
+  function bindTabDrag(pill) {
+    if (!pill || pill.dataset.dragBound) return;
+    pill.dataset.dragBound = '1';
+    let drag = null;
+
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+    pill.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== undefined && ev.button !== 0) return;
+      const ind = pill.querySelector('.tab-indicator');
+      const links = tabLinks(pill);
+      if (!ind || !links.length || ind.style.opacity === '0') return;
+      drag = {
+        id: ev.pointerId, startX: ev.clientX, startY: ev.clientY, moved: false,
+        ind: ind, links: links,
+        width: links[0].offsetWidth,
+        minX: links[0].offsetLeft,
+        maxX: links[links.length - 1].offsetLeft
+      };
+    });
+
+    pill.addEventListener('pointermove', (ev) => {
+      if (!drag || ev.pointerId !== drag.id) return;
+      const dx = ev.clientX - drag.startX;
+      const dy = ev.clientY - drag.startY;
+      if (!drag.moved) {
+        // 살짝 흔들린 탭은 그대로 두고, 가로로 확실히 문지르면 드래그로 본다.
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
+        drag.moved = true;
+        drag.ind.classList.remove('is-sliding');
+        drag.ind.classList.add('is-dragging');
+        try { pill.setPointerCapture(drag.id); } catch (e) { /* 캡처 실패해도 계속 */ }
+      }
+      if (ev.cancelable) ev.preventDefault();
+      const rect = pill.getBoundingClientRect();
+      const x = clamp(ev.clientX - rect.left - drag.width / 2, drag.minX, drag.maxX);
+      drag.ind.style.translate = Math.round(x) + 'px';
+    });
+
+    const finish = (ev) => {
+      if (!drag || ev.pointerId !== drag.id) return;
+      const d = drag;
+      drag = null;
+      try { pill.releasePointerCapture(d.id); } catch (e) { /* 캡처 없으면 무시 */ }
+      if (!d.moved) return;                       // 단순 탭 — 기본 클릭에 맡긴다.
+      d.ind.classList.remove('is-dragging');
+      const activeKey = document.getElementById('tabbar').dataset.active || '';
+      if (ev.type === 'pointercancel') { placeIndicator(activeKey); return; }
+      const rect = pill.getBoundingClientRect();
+      const fingerX = ev.clientX - rect.left;
+      let best = 0;
+      let bestDist = Infinity;
+      d.links.forEach((a, i) => {
+        const c = a.offsetLeft + a.offsetWidth / 2;
+        const dist = Math.abs(c - fingerX);
+        if (dist < bestDist) { bestDist = dist; best = i; }
+      });
+      const target = d.links[best];
+      const same = TAB_KEYS[best] === activeKey;
+      if (!target || same) { placeIndicator(activeKey); return; }
+      ignoreTabClickUntil = Date.now() + 700;      // 드래그 뒤 따라오는 클릭은 한 번 무시
+      go(target.getAttribute('href'));             // 탭을 누른 것과 같은 경로로 이동
+    };
+
+    pill.addEventListener('pointerup', finish);
+    pill.addEventListener('pointercancel', finish);
+    pill.addEventListener('click', (ev) => {
+      if (Date.now() < ignoreTabClickUntil) {
+        ignoreTabClickUntil = 0;
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+    }, true);
+  }
+
+  /**
+   * 하단 독 그리기 — 매 render마다 innerHTML을 갈아끼우지 않고
+   * 이미 있는 DOM의 href·active·aria-current만 갱신한 뒤 렌즈 위치를 옮긴다.
+   */
+  function renderTabbar(res) {
+    const tabEl = document.getElementById('tabbar');
+    if (!tabEl) return;
+    res = res || {};
+    if (res.hideTab) {
+      tabEl.style.display = 'none';
+      tabEl.dataset.ready = '';          // 다시 보이면 애니메이션 없이 제자리로
+      return;
+    }
+    tabEl.style.display = '';
+    const model = tabModel();
+    let dock = tabEl.querySelector('.tab-dock');
+    const wasHidden = tabEl.dataset.ready !== '1';
+    if (!dock) {
+      tabEl.innerHTML = tabbarHtml(res.tab);
+      dock = tabEl.querySelector('.tab-dock');
+      bindTabDrag(tabEl.querySelector('.tab-pill'));
+    } else {
+      const pill = dock.querySelector('.tab-pill');
+      const links = pill ? tabLinks(pill) : [];
+      model.items.forEach((it, i) => {
+        const a = links[i];
+        if (!a) return;
+        if (a.getAttribute('href') !== it.href) a.setAttribute('href', it.href);
+        const on = res.tab === it.key;
+        a.classList.toggle('active', on);
+        if (on) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      });
+      const add = dock.querySelector('a.tab.add');
+      if (add && add.getAttribute('href') !== model.addHref) add.setAttribute('href', model.addHref);
+    }
+    tabEl.dataset.active = res.tab || '';
+    placeIndicator(res.tab, wasHidden);
+    tabEl.dataset.ready = '1';
   }
 
   function renderSidebar(active) {
@@ -657,14 +824,7 @@
 
     renderAppbar(res.appbar || { title: res.title, sub: res.sub, back: res.back, backTo: res.backTo, brand: res.brand, actions: res.actions, switcher: res.switcher, travelId: res.travelId });
     renderSidebar(res.tab);
-    const tabEl = document.getElementById('tabbar');
-    if (res.hideTab) {
-      tabEl.style.display = 'none';
-      tabEl.innerHTML = '';
-    } else {
-      tabEl.style.display = '';
-      tabEl.innerHTML = tabbarHtml(res.tab);
-    }
+    renderTabbar(res);
     view.innerHTML = '<div class="view-inner ' + (res.tight ? 'tight' : '') + '">' + res.html + '</div>';
     currentView = view;
     if (res.mount) {
@@ -697,7 +857,7 @@
     icon, catIcon, catGlyph, route, go, toast, overlay, closeOverlay, confirm: confirmDialog, alert: alertDialog,
     query: queryNow, path: pathNow, openTravelSwitcher,
     prompt: promptSheet, formSheet, payerPill, payerFace, payerName, payerLead, mascot, statusChip, emptyState, progressBar,
-    backupStatusLine, currentTravelId, render, rerender, tabbarHtml, renderSidebar,
+    backupStatusLine, currentTravelId, render, rerender, tabbarHtml, renderTabbar, placeIndicator, renderSidebar,
     scrollPos, setScroll, rememberScroll, savedScroll, previousPath,
     applyTheme, setTheme, themePref, resolvedTheme, isDark, palette, donut,
     get view() { return currentView; }
@@ -713,6 +873,15 @@
     if (href === '#' || href === location.hash) return;
     navIntent = 'forward';
   }, true);
+
+  // 회전·창 크기 변경으로 탭 폭이 바뀌면 유리 렌즈도 제자리로 다시 놓는다.
+  const onTabbarResize = () => {
+    const tabEl = document.getElementById('tabbar');
+    if (!tabEl || tabEl.style.display === 'none') return;
+    placeIndicator(tabEl.dataset.active || '', true);
+  };
+  window.addEventListener('resize', onTabbarResize);
+  window.addEventListener('orientationchange', onTabbarResize);
 
   // 뒤로 가기·주소 변경으로 화면이 바뀌어도 이전 화면의 시트가 남지 않게 한다.
   // 같은 경로라도 쿼리(?payer=…)가 달라지면 다시 그린다 — 지출 목록의 결제 주체 필터가 주소를 따라간다.

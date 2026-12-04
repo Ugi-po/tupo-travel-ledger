@@ -248,7 +248,8 @@ html[data-theme="dark"] .side-brand .logo {
 .view-inner.tight { padding-top: 10px; }
 
 /* 하단 내비게이션 — iOS 리퀴드 글래스(Liquid Glass) 플로팅 독
-   반투명 유리 캡슐(4탭) + 분리된 원형 글래스 + 버튼, 화면 위에 살짝 떠 있음 */
+   반투명 유리 캡슐(4탭) + 분리된 원형 글래스 + 버튼, 화면 위에 살짝 떠 있음
+   v1.9.3: 탭을 따라 미끄러지는 단일 유리 렌즈(.tab-indicator) + 손가락 드래그 */
 .tabbar {
   position: fixed;
   left: 0; right: 0; bottom: 0;
@@ -266,41 +267,84 @@ html[data-theme="dark"] .side-brand .logo {
   pointer-events: auto;
 }
 .tab-pill {
+  position: relative;
   flex: 1; min-width: 0;
   display: grid; grid-template-columns: repeat(4, 1fr); align-items: center;
   height: 62px; padding: 6px;
   border-radius: 999px;
-  background-color: rgba(255, 255, 255, .93);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, 0) 100%);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, .62);
+  overflow: hidden;
+  background-color: rgba(255, 255, 255, .64);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .5) 0%, rgba(255, 255, 255, 0) 100%);
+  backdrop-filter: blur(26px) saturate(200%);
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, .72);
   box-shadow:
-    0 16px 36px -16px rgba(92, 68, 22, .3),
-    0 3px 10px -4px rgba(92, 68, 22, .12),
-    inset 0 1px 0 rgba(255, 255, 255, .95),
-    inset 0 -1px 0 rgba(255, 255, 255, .5);
+    0 16px 36px -16px rgba(92, 68, 22, .32),
+    0 3px 10px -4px rgba(92, 68, 22, .14),
+    inset 0 1px 0 rgba(255, 255, 255, .92),
+    inset 0 -1px 0 rgba(255, 255, 255, .42);
+  touch-action: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
+/* 유리 렌즈 — 활성 탭 자리로 미끄러지는 반투명 유리(광택·스페큘러 하이라이트) */
+.tab-indicator {
+  position: absolute;
+  top: 6px; bottom: 6px; left: 0;
+  width: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  translate: 0 0;
+  scale: 1;
+  background-color: rgba(255, 255, 255, .9);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .97) 0%, rgba(255, 250, 238, .82) 52%, rgba(249, 234, 199, .88) 100%);
+  box-shadow:
+    0 8px 18px -8px rgba(92, 68, 22, .36),
+    0 2px 5px -2px rgba(92, 68, 22, .16),
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(226, 170, 70, .2),
+    inset 0 -8px 12px -10px rgba(120, 78, 8, .28);
+  transition:
+    translate .46s cubic-bezier(.3, 1.32, .38, 1),
+    width .32s cubic-bezier(.3, 1.2, .4, 1),
+    opacity .22s ease;
+  will-change: translate;
+}
+/* 위쪽 스페큘러 하이라이트(유리 반사광) */
+.tab-indicator::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background:
+    radial-gradient(112% 78% at 50% -10%, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .3) 42%, rgba(255, 255, 255, 0) 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, .36) 0%, rgba(255, 255, 255, 0) 48%);
+}
+@keyframes tab-lens-wobble {
+  0% { scale: 1; }
+  28% { scale: 1.08 0.94; }
+  62% { scale: 0.978 1.022; }
+  100% { scale: 1; }
+}
+.tab-indicator.is-sliding { animation: tab-lens-wobble .5s cubic-bezier(.32, 1.24, .4, 1); }
+.tab-indicator.is-dragging { transition: none; scale: 1.06; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .tab-pill { background-color: color-mix(in srgb, var(--surface) 96%, transparent); }
   .tabbar .tab.add { background-color: var(--butter-deep); }
 }
 .tabbar .tab {
+  position: relative; z-index: 1;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   height: 50px; min-height: 50px; border-radius: 999px;
   color: var(--muted); font-size: 10px; font-weight: 680; letter-spacing: -.2px;
-  text-decoration: none; position: relative;
-  transition: background .18s ease, box-shadow .18s ease, color .15s ease, transform .12s ease;
+  text-decoration: none; background: none;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .6);
+  -webkit-user-drag: none;
+  transition: color .15s ease, transform .12s ease, opacity .15s ease;
 }
 .tabbar .tab svg { width: 21px; height: 21px; }
-.tabbar .tab:active { transform: scale(.96); }.tabbar .tab.active {
-  color: var(--primary-2);
-  background-image: linear-gradient(180deg, #FFFDF6 0%, #FBEFD1 100%);
-  box-shadow:
-    0 2px 8px -4px rgba(92, 68, 22, .22),
-    inset 0 1px 0 #FFFFFF,
-    inset 0 0 0 1px rgba(226, 170, 70, .26);
-}
+.tabbar .tab:active { transform: scale(.96); }
+.tabbar .tab.active { color: var(--primary-2); }
+.tabbar .tab.active svg { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .6)); }
 .tabbar .tab.add {
   flex: none; width: 62px; height: 62px; min-height: 62px; border-radius: 50%; gap: 0;
   color: #1C1D1F;
@@ -315,23 +359,36 @@ html[data-theme="dark"] .side-brand .logo {
 }
 .tabbar .tab.add svg { width: 26px; height: 26px; }
 html[data-theme="dark"] .tab-pill {
-  background-color: rgba(36, 37, 40, .92);
+  background-color: rgba(34, 35, 38, .66);
   background-image: linear-gradient(180deg, rgba(255, 255, 255, .1) 0%, rgba(255, 255, 255, 0) 100%);
-  border-color: rgba(255, 255, 255, .14);
+  border-color: rgba(255, 255, 255, .16);
   box-shadow:
     0 18px 40px -18px rgba(0, 0, 0, .9),
     0 3px 10px -4px rgba(0, 0, 0, .5),
     inset 0 1px 0 rgba(255, 255, 255, .16),
     inset 0 -1px 0 rgba(255, 255, 255, .05);
 }
-html[data-theme="dark"] .tabbar .tab { color: var(--faint); }
-html[data-theme="dark"] .tabbar .tab.active {
-  color: var(--butter);
-  background-image: linear-gradient(180deg, rgba(232, 185, 94, .2) 0%, rgba(232, 185, 94, .07) 100%);
+html[data-theme="dark"] .tab-indicator {
+  background-color: rgba(255, 255, 255, .13);
+  background-image: linear-gradient(180deg, rgba(255, 246, 224, .22) 0%, rgba(255, 255, 255, .08) 46%, rgba(232, 185, 94, .13) 100%);
   box-shadow:
-    0 2px 10px -4px rgba(0, 0, 0, .6),
-    inset 0 1px 0 rgba(255, 255, 255, .22),
-    inset 0 0 0 1px rgba(232, 185, 94, .18);
+    0 10px 22px -10px rgba(0, 0, 0, .85),
+    0 2px 6px -2px rgba(0, 0, 0, .55),
+    inset 0 1px 0 rgba(255, 255, 255, .34),
+    inset 0 0 0 1px rgba(232, 185, 94, .22),
+    inset 0 -8px 12px -10px rgba(0, 0, 0, .32);
+}
+html[data-theme="dark"] .tab-indicator::after {
+  background:
+    radial-gradient(112% 78% at 50% -10%, rgba(255, 255, 255, .3) 0%, rgba(255, 255, 255, .08) 42%, rgba(255, 255, 255, 0) 72%),
+    linear-gradient(180deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, 0) 48%);
+}
+html[data-theme="dark"] .tabbar .tab { color: var(--faint); text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
+html[data-theme="dark"] .tabbar .tab.active { color: var(--butter); }
+html[data-theme="dark"] .tabbar .tab.active svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .45)); }
+@media (prefers-reduced-motion: reduce) {
+  .tab-indicator { transition: opacity .2s ease; }
+  .tab-indicator.is-sliding { animation: none; }
 }
 html[data-theme="dark"] .tabbar .tab.add {
   color: #17181A;

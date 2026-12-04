@@ -1,6 +1,6 @@
 /* 투포 여행 가계부 — Service Worker (앱 셸 전체 캐싱, 오프라인 동작)
-   캐시 이름은 릴리스 버전과 함께 올린다: v1.9.2 (2026-12-02, 통계 화면 섹션 세로 간격 22px 통일) */
-const CACHE_NAME = 'tupo-ledger-v1.9.2';
+   캐시 이름은 릴리스 버전과 함께 올린다: v1.9.3 (2026-12-04, 하단 독 슬라이딩 리퀴드 글래스 렌즈·드래그) */
+const CACHE_NAME = 'tupo-ledger-v1.9.3';
 const ASSETS = [
   './',
   'index.html',
