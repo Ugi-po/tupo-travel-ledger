@@ -439,6 +439,7 @@
 
     pill.addEventListener('pointerdown', (ev) => {
       if (ev.button !== undefined && ev.button !== 0) return;
+      if (pill.parentElement && pill.parentElement.classList.contains('is-compact')) return;  // 접힌 캡슐 탭 = 펴기
       const ind = pill.querySelector('.tab-indicator');
       const links = tabLinks(pill);
       if (!ind || !links.length || ind.style.opacity === '0') return;
@@ -497,12 +498,151 @@
     pill.addEventListener('pointerup', finish);
     pill.addEventListener('pointercancel', finish);
     pill.addEventListener('click', (ev) => {
+      const dock = pill.parentElement;
+      if (dock && dock.classList.contains('is-compact')) {   // v1.9.4 접힌 캡슐을 누르면 이동 대신 풀사이즈로
+        ev.preventDefault();
+        ev.stopPropagation();
+        ignoreTabClickUntil = 0;
+        setCompact(false);
+        return;
+      }
       if (Date.now() < ignoreTabClickUntil) {
         ignoreTabClickUntil = 0;
         ev.preventDefault();
         ev.stopPropagation();
       }
     }, true);
+  }
+
+  /* ---- v1.9.4 하단 독 스크롤 연동 축소(Minimize on Scroll) ----------------
+   * 아래로 스크롤하면 활성 탭 아이콘만 남긴 작은 캡슐(.is-compact)로 접히고,
+   * 위로 올리거나 맨 위(24px 이내)에 닿으면 4칸 캡슐로 다시 펴진다.
+   * iOS 바운스 구간(맨 위·바닥)에서는 상태를 바꾸지 않아 깜빡이지 않는다. */
+  const COMPACT_W = 56;            // 접힌 캡슐 한 변
+  const COMPACT_AFTER_DOWN = 28;   // 아래로 이만큼 그어야 접는다
+  const COMPACT_AFTER_UP = 20;     // 위로 이만큼 그어야 펴진다
+  const COMPACT_MIN_TOP = 40;      // 맨 위 40px 안에서는 접지 않는다
+  const COMPACT_AT_TOP = 24;       // 24px 안으로 올라오면 편다
+  const compactSt = { on: false, lastY: 0, down: 0, up: 0, path: '' };
+  let compactLockUntil = 0;        // 화면을 그린 직후의 스크롤은 상태 판정에서 뺀다
+
+  /** 실제로 스크롤되는 상자(#view 또는 문서)의 위치·높이 */
+  function scrollMetrics() {
+    const v = document.getElementById('view');
+    const doc = document.scrollingElement || document.documentElement;
+    const el = (v && v.scrollHeight > v.clientHeight + 1) ? v : doc;
+    return {
+      top: (el && el.scrollTop) || 0,
+      h: (el && el.clientHeight) || window.innerHeight || 0,
+      total: (el && el.scrollHeight) || 0
+    };
+  }
+
+  function dockParts() {
+    const tabEl = document.getElementById('tabbar');
+    if (!tabEl) return null;
+    const dock = tabEl.querySelector('.tab-dock');
+    const pill = dock ? dock.querySelector('.tab-pill') : null;
+    return (dock && pill) ? { tabEl: tabEl, dock: dock, pill: pill } : null;
+  }
+
+  /** 접힌 상태면 캡슐 안 원 자리에, 펴진 상태면 활성 탭 자리에 렌즈를 놓는다. */
+  function repositionLens(immediate) {
+    const p = dockParts();
+    if (!p) return;
+    const ind = p.pill.querySelector('.tab-indicator');
+    if (p.dock.classList.contains('is-compact')) {
+      if (!ind) return;
+      ind.style.width = (COMPACT_W - 16) + 'px';
+      ind.style.translate = '7px';
+      ind.style.opacity = '1';
+      ind.classList.remove('is-sliding', 'is-dragging');
+      return;
+    }
+    placeIndicator(p.tabEl.dataset.active || '', immediate);
+  }
+
+  /**
+   * 접기/펴기. immediate면 애니메이션 없이 곧바로 4칸(화면 이동 직후).
+   * 활성 탭이 없는 화면에서는 접지 않는다.
+   */
+  function setCompact(on, immediate) {
+    const p = dockParts();
+    if (!p) { compactSt.on = false; return; }
+    const active = p.tabEl.dataset.active || '';
+    const want = !!on && TAB_KEYS.indexOf(active) >= 0 && p.tabEl.style.display !== 'none';
+    compactSt.on = want;
+    compactSt.down = 0;
+    compactSt.up = 0;
+    clearTimeout(p.dock._expandT);
+    const has = p.dock.classList.contains('is-compact');
+    if (want === has) return;
+    if (want) {
+      p.dock.classList.add('is-compact');
+      repositionLens();               // 렌즈가 캡슐 안 원으로 함께 줄어든다
+      return;
+    }
+    p.dock.classList.remove('is-compact');
+    if (immediate) {
+      p.dock.classList.add('no-anim');
+      void p.pill.offsetWidth;        // 4칸 폭을 먼저 확정하고
+      placeIndicator(active, true);
+      requestAnimationFrame(() => requestAnimationFrame(() => p.dock.classList.remove('no-anim')));
+      return;
+    }
+    const ind = p.pill.querySelector('.tab-indicator');
+    if (ind) ind.style.opacity = '0';  // 펴지는 동안은 렌즈를 숨기고
+    p.dock._expandT = setTimeout(() => {  // 다 펴진 뒤 활성 탭 자리에 다시 놓는다
+      if (!document.contains(p.dock) || p.dock.classList.contains('is-compact')) return;
+      if ((p.tabEl.dataset.active || '') !== active) return;
+      placeIndicator(active, true);
+    }, 560);
+  }
+
+  /** 화면 이동(render) — 언제나 4칸으로 펴고 렌즈를 제자리에 맞춘다.
+   *  같은 화면을 다시 그리는 경우(설정 변경·동기화)는 접힌 상태를 그대로 둔다. */
+  function resetCompact() {
+    compactSt.down = 0;
+    compactSt.up = 0;
+    compactSt.lastY = scrollPos();
+    compactLockUntil = Date.now() + 700;
+    const p0 = pathNow();
+    const moved = p0 !== compactSt.path;
+    compactSt.path = p0;
+    if (!moved) return;
+    const p = dockParts();
+    if (!p) return;
+    const was = p.dock.classList.contains('is-compact');
+    compactSt.on = false;
+    if (was) setCompact(false, true);
+  }
+
+  function onTabbarScroll() {
+    const p = dockParts();
+    if (!p) return;
+    const m = scrollMetrics();
+    const y = Math.max(0, Math.round(m.top));
+    const st = compactSt;
+    if (Date.now() < compactLockUntil) { st.lastY = y; st.down = 0; st.up = 0; return; }
+    if (window.innerWidth >= 1024) { if (st.on) setCompact(false); return; }
+    const dy = y - st.lastY;
+    st.lastY = y;
+    if (m.top <= 0) {                       // 맨 위 오버스크롤(바운스)
+      st.down = 0; st.up = 0;
+      if (st.on) setCompact(false);
+      return;
+    }
+    if (m.top + m.h >= m.total - 16) {      // 바닥 바운스 — 상태를 건드리지 않는다
+      st.down = 0; st.up = 0;
+      return;
+    }
+    if (dy > 0) { st.down += dy; st.up = 0; }
+    else if (dy < 0) { st.up -= dy; st.down = 0; }
+    if (!st.on) {
+      if (st.down >= COMPACT_AFTER_DOWN && y >= COMPACT_MIN_TOP) setCompact(true);
+    } else if (st.up >= COMPACT_AFTER_UP || y <= COMPACT_AT_TOP) {
+      setCompact(false);
+    }
   }
 
   /**
@@ -516,6 +656,7 @@
     if (res.hideTab) {
       tabEl.style.display = 'none';
       tabEl.dataset.ready = '';          // 다시 보이면 애니메이션 없이 제자리로
+      resetCompact();                    // v1.9.4 숨실 때는 4칸으로 돌려놓는다
       return;
     }
     tabEl.style.display = '';
@@ -542,6 +683,7 @@
       if (add && add.getAttribute('href') !== model.addHref) add.setAttribute('href', model.addHref);
     }
     tabEl.dataset.active = res.tab || '';
+    resetCompact();                      // v1.9.4 화면 이동 시에는 항상 풀사이즈로 복원
     placeIndicator(res.tab, wasHidden);
     tabEl.dataset.ready = '1';
   }
@@ -859,6 +1001,7 @@
     prompt: promptSheet, formSheet, payerPill, payerFace, payerName, payerLead, mascot, statusChip, emptyState, progressBar,
     backupStatusLine, currentTravelId, render, rerender, tabbarHtml, renderTabbar, placeIndicator, renderSidebar,
     scrollPos, setScroll, rememberScroll, savedScroll, previousPath,
+    setCompact, resetCompact, compactOn: () => compactSt.on,
     applyTheme, setTheme, themePref, resolvedTheme, isDark, palette, donut,
     get view() { return currentView; }
   };
@@ -878,10 +1021,17 @@
   const onTabbarResize = () => {
     const tabEl = document.getElementById('tabbar');
     if (!tabEl || tabEl.style.display === 'none') return;
-    placeIndicator(tabEl.dataset.active || '', true);
+    if (window.innerWidth >= 1024) setCompact(false, true);
+    repositionLens(true);
   };
   window.addEventListener('resize', onTabbarResize);
   window.addEventListener('orientationchange', onTabbarResize);
+
+  // v1.9.4 — 스크롤에 맞춰 하단 독을 접고 편다(#view가 스크롤 상자, 문서 스크롤 환경도 함께).
+  const onScrollPassive = { passive: true };
+  const viewScrollEl = document.getElementById('view');
+  if (viewScrollEl) viewScrollEl.addEventListener('scroll', onTabbarScroll, onScrollPassive);
+  window.addEventListener('scroll', onTabbarScroll, onScrollPassive);
 
   // 뒤로 가기·주소 변경으로 화면이 바뀌어도 이전 화면의 시트가 남지 않게 한다.
   // 같은 경로라도 쿼리(?payer=…)가 달라지면 다시 그린다 — 지출 목록의 결제 주체 필터가 주소를 따라간다.
