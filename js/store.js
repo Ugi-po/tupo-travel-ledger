@@ -606,6 +606,7 @@
       preKrw: preKrw,
       tripDays: days,
       dailyAvg: tripKrw / (days || 1),
+      dailyAvgAll: (tripKrw + preKrw) / (days || 1),
       byPayer: byPayer,
       categories: Object.values(categories).sort((a, b) => b.krw - a.krw),
       dates: Object.values(dates).sort((a, b) => String(a.date).localeCompare(String(b.date))),
@@ -713,6 +714,7 @@
     rows.push(['여행 중 지출', { v: s.tripKrw, s: 'num' }, { v: pctOf(s.tripKrw), s: 'pct' }, tripCount]);
     rows.push(['사전 준비(사전 결제)', { v: s.preKrw, s: 'num' }, { v: pctOf(s.preKrw), s: 'pct' }, s.preExpenseCount]);
     rows.push(['1일 평균 (여행 중 지출 ÷ ' + s.tripDays + '일)', { v: Math.round(s.dailyAvg), s: 'num' }]);
+    rows.push(['1일 평균 (전체 총지출 ÷ ' + s.tripDays + '일)', { v: Math.round(s.dailyAvgAll), s: 'num' }]);
     rows.push([{ v: '원화 미확정', s: 'label' }, { v: s.unconfirmedCount + '건', s: 'muted' }, { v: '합계에서 제외', s: 'muted' }]);
     if (s.estimatedCount) {
       rows.push([{ v: '예상 참고', s: 'muted' }, { v: s.estimatedKrw, s: 'muted' },

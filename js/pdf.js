@@ -195,7 +195,7 @@
   }
 
   function drawHero(r, s) {
-    const h = 122;
+    const h = 126;
     r.y += 4;
     r.ensure(h + 6);
     const x = M, y = r.y, w = CONTENT_W;
@@ -221,11 +221,12 @@
     const rows = [
       ['여행 중 지출', U.fmtKrw(s.tripKrw)],
       ['사전 준비(사전 결제)', U.fmtKrw(s.preKrw)],
-      ['1일 평균', U.fmtKrw(Math.round(s.dailyAvg))]
+      ['1일 평균 (여행 중)', U.fmtKrw(Math.round(s.dailyAvg))],
+      ['1일 평균 (전체)', U.fmtKrw(Math.round(s.dailyAvgAll))]
     ];
     const lx = x + w * 0.52;
     rows.forEach((row, i) => {
-      const ry = y + 22 + i * 31;
+      const ry = y + 20 + i * 27;
       r.text(row[0], lx, ry, { size: 8.6, color: C.muted });
       r.text(row[1], rx, ry - 1, { size: 11.5, weight: 700, color: C.ink, align: 'right' });
       if (i < rows.length - 1) {
@@ -234,8 +235,8 @@
         ctx2.strokeStyle = C.line;
         ctx2.lineWidth = 0.6;
         ctx2.beginPath();
-        ctx2.moveTo(lx, ry + 21);
-        ctx2.lineTo(rx, ry + 21);
+        ctx2.moveTo(lx, ry + 18);
+        ctx2.lineTo(rx, ry + 18);
         ctx2.stroke();
         ctx2.restore();
       }
@@ -579,7 +580,7 @@
     const pdf = buildPdf(images, {
       title: t.name + ' 여행 지출 리포트',
       author: '투포 여행 가계부',
-      creator: '투포 여행 가계부 v1.9.4',
+      creator: '투포 여행 가계부 v1.9.5',
       producer: '투포 여행 가계부 (순수 JS PDF)',
       date: now
     });

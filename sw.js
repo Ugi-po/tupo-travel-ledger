@@ -1,6 +1,6 @@
 /* 투포 여행 가계부 — Service Worker (앱 셸 전체 캐싱, 오프라인 동작)
-   캐시 이름은 릴리스 버전과 함께 올린다: v1.9.4 (2026-12-04, 하단 독 스크롤 연동 축소·복원) */
-const CACHE_NAME = 'tupo-ledger-v1.9.4';
+   캐시 이름은 릴리스 버전과 함께 올린다: v1.9.5 (2026-12-05, 여행 요약 6칸 · 전체 1일 평균) */
+const CACHE_NAME = 'tupo-ledger-v1.9.5';
 const ASSETS = [
   './',
   'index.html',

@@ -118,8 +118,10 @@
 
     /* 5. 여행 요약 (상단 카드 대신 하단에서 확인) */
     const summaryCard = '<div class="section"><div class="section-head"><h2>여행 요약</h2><span class="sub">원화 확정 기준</span></div>' +
-      '<div class="payer-split">' +
+      '<div class="payer-split six">' +
       '<div class="ps"><div class="k">여행 일수</div><div class="v">' + s.tripDays + '일</div></div>' +
+      '<div class="ps"><div class="k">전체 총지출</div><div class="v">' + U.fmtKrw(s.totalKrw) + '</div></div>' +
+      '<div class="ps"><div class="k">1일 평균 (전체)</div><div class="v">' + U.fmtKrw(Math.round(s.dailyAvgAll)) + '</div></div>' +
       '<div class="ps"><div class="k">1일 평균 (여행 중)</div><div class="v">' + U.fmtKrw(Math.round(s.dailyAvg)) + '</div></div>' +
       '<div class="ps"><div class="k">여행 중 지출</div><div class="v">' + U.fmtKrw(s.tripKrw) + '</div></div>' +
       '<div class="ps"><div class="k">사전 결제</div><div class="v">' + U.fmtKrw(s.preKrw) + '</div></div>' +

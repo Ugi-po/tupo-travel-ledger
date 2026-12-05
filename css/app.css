@@ -823,6 +823,17 @@ a.bar-row.tap:focus-visible { outline: 2px solid var(--primary-2); outline-offse
 .payer-split .ps.shared { background: color-mix(in srgb, var(--shared) 10%, transparent); } .payer-split .ps.shared .k { color: var(--shared); }
 .payer-split .ps.pre { background: color-mix(in srgb, var(--pre) 12%, transparent); } .payer-split .ps.pre .k { color: var(--pre); }
 
+/* 여행 요약 6칸(v1.9.5) — 모바일 2×3, 태블릿 이상 3×2 (전역 .payer-split 4열 규칙은 그대로) */
+.payer-split.six .ps .k { white-space: nowrap; }
+.payer-split.six .ps .v { white-space: nowrap; }
+@media (min-width: 768px) {
+  .payer-split.six { grid-template-columns: repeat(3, 1fr); }
+}
+@media (max-width: 359px) {
+  .payer-split.six .ps { padding: 10px 9px; }
+  .payer-split.six .ps .v { font-size: 13.5px; }
+}
+
 .day-chart { display: flex; align-items: flex-end; gap: 5px; height: 122px; padding: 8px 2px 0; }
 .day-chart .dc { flex: 1; min-width: 6px; display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end; }
 .day-chart .dc .bar { width: 100%; max-width: 26px; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg, var(--butter), var(--butter-deep)); min-height: 3px; }
