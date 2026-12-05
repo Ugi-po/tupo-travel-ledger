@@ -185,6 +185,10 @@
       '<input class="input money" id="ef-local" type="text" inputmode="decimal" placeholder="0" value="' + U.esc(values.localAmount) + '"></div>' +
       '<div class="field mt12"><label class="form-label" for="ef-krw">원화 금액 <span class="opt">선택 · 나중에 입력 가능</span></label>' +
       '<input class="input money" id="ef-krw" type="text" inputmode="decimal" placeholder="예: 17200" value="' + U.esc(values.krwAmount) + '">' +
+      '<div class="fx-est" id="ef-est" aria-live="polite" hidden>' +
+      '<div class="fx-est-main"><span class="fx-est-lab">예상 약</span> <b class="fx-est-val" id="ef-est-val">—</b> <span class="fx-est-note">(기준 환율 참고)</span></div>' +
+      '<button type="button" class="btn sm ghost fx-est-btn" id="ef-est-fill">예상 금액 채우기</button>' +
+      '</div>' +
       '<div class="help" id="ef-krw-help">비워 두면 <b>원화 미확정</b>으로 저장되고, 나중에 입력하면 자동 확정됩니다.</div></div></div>' +
 
       '<div class="form-section"><label class="form-label">결제 주체 <span class="req">필수</span></label>' +
@@ -236,6 +240,10 @@
     const localEl = el.querySelector('#ef-local');
     const krwEl = el.querySelector('#ef-krw');
     const krwHelp = el.querySelector('#ef-krw-help');
+    const estBox = el.querySelector('#ef-est');
+    const estVal = el.querySelector('#ef-est-val');
+    const estFill = el.querySelector('#ef-est-fill');
+    const fx = Store.fxOf(t.id);
     const memoEl = el.querySelector('#ef-memo');
     const payerHelp = el.querySelector('#ef-payer-help');
     const saveBtn = el.querySelector('#ef-save');
@@ -267,18 +275,54 @@
     }
     syncKrwHelp();
 
+    /**
+     * 지출 입력 중 예상 원화 (v1.9.7) — Store.estimatedKrw와 같은 식(localAmount ÷ 단위 × 원)으로
+     * 계산해 원화 칸 아래에 참고용으로만 보여 준다. 원화 칸은 절대 자동으로 채우지 않는다.
+     */
+    function estimateNow() {
+      if (!fx) return null;
+      const cur = currencyEl.value;
+      if (!cur || cur === 'KRW' || cur !== fx.currency) return null;
+      const local = U.num(localEl.value);
+      if (local === null || !isFinite(local) || local <= 0) return null;
+      const est = Math.round(local * fx.perUnit);
+      return isFinite(est) && est > 0 ? est : null;
+    }
+
+    function updateEstimate() {
+      if (!estBox) return;
+      const est = estimateNow();
+      if (est === null) {
+        estBox.hidden = true;
+        estBox.classList.remove('soft');
+        estBox.removeAttribute('data-est');
+        return;
+      }
+      const typed = krwEl.value.trim();
+      const hasKrw = typed !== '' && U.num(typed) !== null;
+      estVal.textContent = U.fmtKrw(est);
+      estBox.dataset.est = String(est);
+      estBox.hidden = false;
+      estBox.classList.toggle('soft', hasKrw);
+      if (estFill) estFill.hidden = hasKrw;
+      estBox.setAttribute('title', fx.unit + ' ' + fx.currency + ' = ' + U.fmtKrw(fx.krw) + ' 기준으로 계산한 참고 금액입니다.');
+    }
+
     currencyEl.addEventListener('change', () => {
       syncKrwHelp();
       if (currencyEl.value === 'KRW') {
         const v = localEl.value.trim() || krwEl.value.trim();
         if (v) { localEl.value = v; krwEl.value = v; }
       }
+      updateEstimate();
     });
     localEl.addEventListener('input', () => {
       if (currencyEl.value === 'KRW') krwEl.value = localEl.value;
+      updateEstimate();
     });
     krwEl.addEventListener('input', () => {
       if (currencyEl.value === 'KRW') localEl.value = krwEl.value;
+      updateEstimate();
     });
 
     const nowBtn = el.querySelector('#ef-now');
@@ -364,7 +408,21 @@
     }
     function clearDraft() { draft = null; }
 
+    // 참고용 예상 금액을 원화 칸에 옮겨 적기 — 누를 때만, 사용자가 빈 칸일 때만 동작한다.
+    if (estFill) {
+      estFill.onclick = () => {
+        const est = estimateNow();
+        if (est === null) return;
+        krwEl.value = String(est);
+        updateEstimate();
+        capture();
+        UI.toast('예상 금액을 원화 칸에 넣었어요. 저장하면 확정됩니다.', 'ok');
+      };
+    }
+    updateEstimate();
+
     [dateEl, timeEl, titleEl, placeEl, localEl, krwEl, memoEl].forEach((x) => x.addEventListener('change', () => capture()));
+    if (currencyEl) currencyEl.addEventListener('change', () => capture());
     el.querySelectorAll('[data-cat],[data-payer],[data-card],[data-cash]').forEach((x) => x.addEventListener('click', () => setTimeout(() => capture(), 0)));
 
     el.querySelector('#ef-cancel').onclick = async () => {
