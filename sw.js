@@ -1,6 +1,6 @@
 /* 투포 여행 가계부 — Service Worker (앱 셸 전체 캐싱, 오프라인 동작)
-   캐시 이름은 릴리스 버전과 함께 올린다: v1.9.5 (2026-12-05, 여행 요약 6칸 · 전체 1일 평균) */
-const CACHE_NAME = 'tupo-ledger-v1.9.5';
+   캐시 이름은 릴리스 버전과 함께 올린다: v1.9.6 (2026-12-06, 원화 미확정 인라인 입력·일괄 확정 · 최신 환율 불러오기) */
+const CACHE_NAME = 'tupo-ledger-v1.9.6';
 const ASSETS = [
   './',
   'index.html',
@@ -48,6 +48,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // v1.9.6 — 외부 도메인(환율 API 등) 요청은 가로채지 않고 브라우저에 그대로 맡긴다(CORS·캐시 무관).
   if (url.origin !== self.location.origin) return;
 
   // 페이지 이동은 캐시된 index.html로 폴백

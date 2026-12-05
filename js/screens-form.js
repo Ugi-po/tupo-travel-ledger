@@ -101,7 +101,8 @@
    */
   function editReturnPath(t) {
     const prev = (UI.previousPath && UI.previousPath()) || '';
-    const allowed = ['/travel/' + t.id, '/travel/' + t.id + '/expenses', '/travel/' + t.id + '/stats', '/home'];
+    const allowed = ['/travel/' + t.id, '/travel/' + t.id + '/expenses', '/travel/' + t.id + '/stats',
+      '/travel/' + t.id + '/unconfirmed', '/unconfirmed', '/home'];
     if (allowed.indexOf(prev) < 0) return null;
     // 지출 목록에서 결제 주체로 걸러 보던 중이면 그 필터까지 그대로 돌아간다(v1.8.5).
     if (prev === '/travel/' + t.id + '/expenses') {

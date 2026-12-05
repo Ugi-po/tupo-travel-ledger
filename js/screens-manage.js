@@ -42,7 +42,7 @@
       '<a class="menu-tile" href="#/guide"><span class="mi">' + UI.icon('home') + '</span><span class="mt">설치 안내</span><span class="ms">홈 화면에 추가하기</span></a>' +
       '</div></div>';
 
-    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.9.5 (PWA)</span></div>' +
+    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.9.6 (PWA)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">저장 위치</span><span class="v">IndexedDB · 연결 시 Supabase</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">서버 · 로그인</span><span class="v">가족 코드(선택)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">오프라인</span><span class="v">' + (navigator.onLine ? '온라인' : '오프라인에서도 동작') + '</span></div></div>' +
@@ -214,29 +214,118 @@
   });
 
   /* ---------------- 원화 미확정 ---------------- */
+  /*
+   * v1.9.6 — 상세 수정 화면으로 들어가지 않고 목록 행 안에서 원화 금액을 바로 입력하고,
+   * 입력한 건을 한 번에 확정한다. 제목(화살표)을 누른 경우에만 기존처럼 지출 수정 화면으로 간다.
+   */
   function unconfirmedRow(e) {
-    return '<div class="list-row"><div class="lr-main"><div class="lr-title">' + U.esc(e.title) + ' ' + UI.payerPill(e.payer) + '</div>' +
-      '<div class="lr-sub">' + U.fmtDateShort(e.date) + ' · ' + U.esc(e.categoryName || '') + ' · ' + U.fmtLocal(e.localAmount, e.currency) + '</div></div>' +
-      '<button class="btn sm soft" data-confirm="' + e.id + '">원화 입력</button></div>';
+    const est = Store.estimatedKrw(e);
+    const ph = est === null ? '금액' : '예상 ' + U.fmtNumber(est);
+    return '<div class="unc-row" data-row="' + e.id + '">' +
+      '<button type="button" class="unc-main" data-open="' + e.id + '" aria-label="' + U.esc(e.title) + ' 상세 수정">' +
+      '<span class="lr-main"><span class="lr-title"><span class="tt">' + U.esc(e.title) + '</span>' + UI.payerPill(e.payer) + '</span>' +
+      '<span class="lr-sub">' + U.fmtDateShort(e.date) + ' · ' + U.esc(e.categoryName || '') + ' · ' + U.fmtLocal(e.localAmount, e.currency) + '</span></span>' +
+      '<span class="chev">' + UI.icon('chev') + '</span></button>' +
+      '<label class="unc-krw"><span class="u-k">₩</span>' +
+      '<input class="unc-input" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" data-krw="' + e.id + '" ' +
+      'placeholder="' + U.esc(ph) + '" aria-label="' + U.esc(e.title) + ' 원화 금액"></label>' +
+      '</div>';
   }
 
-  function openKrwPrompt(e) {
-    UI.prompt({
-      title: '원화 금액 입력',
-      sub: '<b>' + U.esc(e.title) + '</b> · ' + U.fmtLocal(e.localAmount, e.currency) + '<br>카드 청구 금액을 입력하면 원화 확정으로 바뀝니다.',
-      label: '원화 금액 (원)',
-      type: 'text',
-      inputmode: 'decimal',
-      placeholder: '예: 17200',
-      confirmText: '확정'
-    }).then(async (val) => {
-      if (val === null) return;
-      const n = U.num(val);
-      if (n === null || n < 0) { UI.toast('숫자로 입력해 주세요.', 'err'); return; }
-      const data = Object.assign({}, e, { krwAmount: n, krwConfirmed: true });
-      await Store.saveExpense(data, e.id);
-      UI.toast('원화 금액을 확정했어요.', 'ok');
+  /** 입력한 건 일괄 확정 바 — 화면 위·아래에 같은 바를 두고 함께 갱신한다 */
+  function bulkBarHtml() {
+    return '<div class="unc-bulk"><div class="ub-info"><b data-bulk-count>0</b>건 입력됨</div>' +
+      '<button type="button" class="btn primary sm" data-bulk-apply disabled>입력한 건 일괄 확정</button></div>';
+  }
+
+  /** 미확정 목록의 인라인 입력·일괄 확정 연결 (여행별·전체 공통) */
+  function bindUnconfirmed(el) {
+    const inputs = Array.prototype.slice.call(el.querySelectorAll('[data-krw]'));
+    const bars = Array.prototype.slice.call(el.querySelectorAll('.unc-bulk'));
+
+    function readValue(inp) { return U.num(inp.value); }
+
+    function syncBar() {
+      let count = 0;
+      inputs.forEach((inp) => {
+        const n = readValue(inp);
+        const ok = n !== null && n >= 0;
+        inp.parentNode.classList.toggle('has', ok);
+        // 음수도 '입력한 건'으로 세어 두고, 확정할 때 안내하며 막는다(버튼이 이유 없이 잠기지 않게).
+        if (n !== null) count++;
+      });
+      bars.forEach((bar) => {
+        const c = bar.querySelector('[data-bulk-count]');
+        if (c) c.textContent = String(count);
+        const b = bar.querySelector('[data-bulk-apply]');
+        if (b) b.disabled = count === 0;
+      });
+      return count;
+    }
+
+    async function applyAll(btn) {
+      const targets = [];
+      const bad = [];
+      inputs.forEach((inp) => {
+        const n = readValue(inp);
+        if (n === null) return;                    // 빈 칸은 건너뛴다
+        if (n < 0) { bad.push(inp); return; }
+        targets.push({ id: inp.getAttribute('data-krw'), krw: n });
+      });
+      if (bad.length) {
+        UI.toast('0 이상의 원화 금액만 확정할 수 있어요.', 'err');
+        try { bad[0].focus(); } catch (e) {}
+        return;
+      }
+      if (!targets.length) return;
+      btn.disabled = true;
+      btn.textContent = '확정 중…';
+      let done = 0;
+      let failed = 0;
+      for (let i = 0; i < targets.length; i++) {
+        const e = Store.expense(targets[i].id);
+        if (!e) { failed++; continue; }
+        try {
+          await Store.saveExpense(Object.assign({}, e, { krwAmount: targets[i].krw, krwConfirmed: true }), e.id);
+          done++;
+        } catch (err) { failed++; }
+      }
+      // 저장 때마다 화면이 다시 그려질 수 있으므로 결과는 토스트로 알리고 한 번 더 맞춘다.
+      if (done) UI.toast(done + '건을 원화 확정했어요.' + (failed ? ' ' + failed + '건은 저장하지 못했어요.' : ''), 'ok');
+      else UI.toast('확정하지 못했어요. 잠시 후 다시 시도해 주세요.', 'err');
+      UI.render();
+    }
+
+    inputs.forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const cleaned = inp.value.replace(/[^\d,.\-]/g, '');
+        if (cleaned !== inp.value) inp.value = cleaned;
+        syncBar();
+      });
+      inp.addEventListener('blur', () => {
+        const n = readValue(inp);
+        if (n !== null && n >= 0) inp.value = U.fmtNumber(n, Number.isInteger(n) ? 0 : 2);
+        syncBar();
+      });
+      inp.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') { ev.preventDefault(); inp.blur(); }
+      });
     });
+
+    el.querySelectorAll('[data-open]').forEach((b) => {
+      b.onclick = () => {
+        const e = Store.expense(b.getAttribute('data-open'));
+        if (!e) return;
+        UI.go('#/travel/' + e.travelId + '/edit/' + e.id);
+      };
+    });
+
+    bars.forEach((bar) => {
+      const b = bar.querySelector('[data-bulk-apply]');
+      if (b) b.onclick = () => applyAll(b);
+    });
+
+    syncBar();
   }
 
   UI.route('/travel/:id/unconfirmed', function (p) {
@@ -248,8 +337,10 @@
     if (!list.length) {
       html += '<div class="card pad mt16">' + UI.emptyState('✅', '원화 미확정이 없어요', '모든 지출의 원화 금액이 확정되었습니다.', '') + '</div>';
     } else {
-      html += '<div class="exp-list mt16">' + list.map((e) => unconfirmedRow(e)).join('') + '</div>';
+      html += bulkBarHtml();
+      html += '<div class="list mt10">' + list.map((e) => unconfirmedRow(e)).join('') + '</div>';
       html += '<div class="help" style="margin-top:10px">현지 통화별 합계: ' + s.currencies.map((c) => c.code + ' ' + U.fmtNumber(c.total, U.currencyInfo(c.code).decimals)).join(' · ') + '</div>';
+      html += '<div class="help">행의 원화 칸에 카드 청구 금액을 입력하고 <b>입력한 건 일괄 확정</b>을 누르면 한 번에 확정됩니다. 제목을 누르면 상세 수정 화면으로 갑니다.</div>';
     }
     return {
       title: '원화 미확정',
@@ -257,14 +348,7 @@
       tab: 'expenses',
       backTo: '#/travel/' + t.id,
       html: html,
-      mount: function (el) {
-        el.querySelectorAll('[data-confirm]').forEach((b) => {
-          b.onclick = () => {
-            const e = Store.expense(b.getAttribute('data-confirm'));
-            if (e) openKrwPrompt(e);
-          };
-        });
-      }
+      mount: bindUnconfirmed
     };
   });
 
@@ -274,10 +358,12 @@
     if (!travels.length) {
       html += '<div class="card pad mt16">' + UI.emptyState('✅', '원화 미확정이 없어요', '모든 여행의 지출이 확정되었습니다.', '') + '</div>';
     } else {
+      html += bulkBarHtml();
       travels.forEach((t) => {
         html += '<div class="section"><div class="section-head"><h2>' + U.esc(t.name) + '</h2><a class="link" href="#/travel/' + t.id + '/unconfirmed">' + Store.summary(t.id).unconfirmedCount + '건</a></div>' +
           '<div class="list">' + Store.expensesOf(t.id, { unconfirmed: true }).map((e) => unconfirmedRow(e)).join('') + '</div></div>';
       });
+      html += '<div class="help">행의 원화 칸에 카드 청구 금액을 입력하고 <b>입력한 건 일괄 확정</b>을 누르면 한 번에 확정됩니다. 제목을 누르면 상세 수정 화면으로 갑니다.</div>';
     }
     return {
       title: '원화 미확정',
@@ -285,11 +371,7 @@
       tab: 'more',
       backTo: '#/home',
       html: html,
-      mount: function (el) {
-        el.querySelectorAll('[data-confirm]').forEach((b) => {
-          b.onclick = () => { const e = Store.expense(b.getAttribute('data-confirm')); if (e) openKrwPrompt(e); };
-        });
-      }
+      mount: bindUnconfirmed
     };
   });
 
@@ -700,7 +782,7 @@
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.9.5 · 여행 요약 6칸 · 전체 1일 평균 추가 · 스크롤하면 하단 독이 활성 탭만 남기고 접힘 · 하단 독 슬라이딩 리퀴드 글래스 렌즈·손가락 드래그 · 통계 섹션 세로 간격 22px 통일 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.9.6 · 원화 미확정 목록에서 바로 입력·입력한 건 일괄 확정 · 여행 폼 최신 환율 불러오기(open.er-api.com → currency-api) · 여행 요약 6칸 · 전체 1일 평균 추가 · 스크롤하면 하단 독이 활성 탭만 남기고 접힘 · 하단 독 슬라이딩 리퀴드 글래스 렌즈·손가락 드래그 · 통계 섹션 세로 간격 22px 통일 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
 
     return {
       title: '앱 설정',

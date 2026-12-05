@@ -175,6 +175,74 @@
     return code === 'JPY' ? 100 : 1;
   }
 
+  /**
+   * 기준 환율 표시값 — 1단위당 원화(perUnitKrw)를 기준 단위(unit) 금액으로 옮긴다.
+   * 100엔처럼 큰 단위는 1원 단위 정수로, 1단위 통화도 100원을 넘으면 정수로 정리한다.
+   * (예: JPY 8.207 → 100엔 821원 · USD 1,317.02 → 1달러 1,317원)
+   */
+  function fxKrwForUnit(perUnitKrw, unit) {
+    const rate = Number(perUnitKrw);
+    const u = Number(unit) > 0 ? Number(unit) : 1;
+    if (!isFinite(rate) || rate <= 0) return null;
+    const v = rate * u;
+    return v >= 100 ? Math.round(v) : Math.round(v * 100) / 100;
+  }
+
+  /** 환율 API의 기준 시각 문자열 → YYYY-MM-DD (해석할 수 없으면 '') */
+  function isoFromDateText(txt) {
+    const s = String(txt || '').trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? '' : toISODate(d);
+  }
+
+  /**
+   * 최신 환율 조회 — 1 CODE가 몇 원인지. 무료·API 키 없음·CORS 허용 공개 API만 쓴다.
+   * 1순위 open.er-api.com, 실패하면 jsdelivr의 @fawazahmed0/currency-api.
+   * 성공: { perUnit, date, source } · 실패: Error(사용자에게 그대로 보여 줄 한국어 문구)
+   */
+  async function fetchKrwRate(code, fetchImpl) {
+    const cur = String(code || '').toUpperCase();
+    if (!cur || cur === 'KRW') throw new Error('원화(KRW)는 환율을 불러올 필요가 없어요.');
+    const f = fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!f) throw new Error('이 브라우저에서는 환율을 불러올 수 없어요. 직접 입력해 주세요.');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      throw new Error('오프라인 상태예요. 인터넷에 연결되면 다시 시도해 주세요.');
+    }
+    const ask = async (url, parse) => {
+      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 9000) : null;
+      let res = null;
+      try {
+        res = await f(url, { cache: 'no-store', mode: 'cors', credentials: 'omit', signal: ctrl ? ctrl.signal : undefined });
+      } catch (e) {
+        return null;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      if (!res || !res.ok) return null;
+      let body = null;
+      try { body = await res.json(); } catch (e) { return null; }
+      return parse(body);
+    };
+    const first = await ask('https://open.er-api.com/v6/latest/' + cur, (j) => {
+      if (!j || j.result !== 'success' || !j.rates) return null;
+      const v = Number(j.rates.KRW);
+      if (!isFinite(v) || v <= 0) return null;
+      return { perUnit: v, date: isoFromDateText(j.time_last_update_utc), source: 'open.er-api.com' };
+    });
+    if (first) return first;
+    const key = cur.toLowerCase();
+    const second = await ask('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/' + key + '.json', (j) => {
+      const row = j && j[key];
+      const v = row ? Number(row.krw) : NaN;
+      if (!isFinite(v) || v <= 0) return null;
+      return { perUnit: v, date: isoFromDateText(j.date), source: 'currency-api' };
+    });
+    if (second) return second;
+    throw new Error('환율을 불러오지 못했어요. 직접 입력해 주세요.');
+  }
+
   function groupThousands(str) {
     const parts = String(str).split('.');
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -303,7 +371,8 @@
     payerSlug, payerFromParam,
     catStyle, pad2, toISODate, todayISO, nowHHmm, nowISO, parseISODate,
     fmtDateShort, fmtDateLong, fmtDayLong, weekdayOf, fmtDateTime, daysInclusive, addDays,
-    currencyInfo, guessCurrency, fxUnitOf, fmtNumber, fmtLocal, fmtKrw, fmtKrwPlain, groupThousands,
+    currencyInfo, guessCurrency, fxUnitOf, fxKrwForUnit, isoFromDateText, fetchKrwRate,
+    fmtNumber, fmtLocal, fmtKrw, fmtKrwPlain, groupThousands,
     uid, esc, num, round2, debounce, clone, downloadBlob, safeFileName,
     readFileAsArrayBuffer, readFileAsText, normalizeHeader, sum, monthDay
   };

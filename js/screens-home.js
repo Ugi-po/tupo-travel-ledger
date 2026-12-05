@@ -99,7 +99,7 @@
       }
     }
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.9.5 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.9.6 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',
@@ -572,6 +572,10 @@
       '<input class="input" id="tf-fx-rate" type="text" inputmode="decimal" placeholder="예: 950" value="' + U.esc(fxRate) + '" aria-label="기준 환율 원화 금액">' +
       '<span class="fx-krw">원</span>' +
       '</div>' +
+      '<div class="fx-actions">' +
+      '<button type="button" class="btn sm soft" id="tf-fx-fetch"' + (fxCur === 'KRW' ? ' disabled' : '') + '>' + UI.icon('sync', 'i') + ' 최신 환율 불러오기</button>' +
+      '<span class="fx-note" id="tf-fx-note" role="status" aria-live="polite">' + (fxCur === 'KRW' ? '원화(KRW)는 기준 환율이 필요 없어요.' : '') + '</span>' +
+      '</div>' +
       '<div class="help">예: <b>100 JPY = 950원</b>. 원화 미확정 지출에만 <b>예상 약 ₩…</b> 참고로 표시하고, 확정 합계에는 더하지 않습니다.</div></div>' +
       '</div>' +
       (isNew ? '<div class="info-box mt16"><span class="ii">' + UI.icon('tag') + '</span><div>여행을 만들면 기본 카테고리 <b>13개</b>(식비·관광·교통·기념품·쇼핑·렌트카·주유·주차·톨비·현금·기타·비행기·숙박)가 자동으로 등록됩니다.</div></div>' : '') +
@@ -585,14 +589,59 @@
     const fxCurEl = el.querySelector('#tf-fx-currency');
     const fxRateEl = el.querySelector('#tf-fx-rate');
     const fxEq = el.querySelector('#tf-fx-eq');
+    const fxBtn = el.querySelector('#tf-fx-fetch');
+    const fxNote = el.querySelector('#tf-fx-note');
     bindRangePicker(el);
     const coverOf = bindCover(el);
+
+    /** 통화에 맞춰 기준 환율 안내·불러오기 버튼 상태를 맞춘다(원화는 환율이 필요 없다) */
+    function paintFxUi() {
+      const code = fxCurEl ? fxCurEl.value : '';
+      if (fxEq) fxEq.textContent = U.fxUnitOf(code) + ' ' + code + ' =';
+      if (fxBtn) fxBtn.disabled = !code || code === 'KRW';
+      if (fxNote && code === 'KRW') { fxNote.className = 'fx-note'; fxNote.textContent = '원화(KRW)는 기준 환율이 필요 없어요.'; }
+    }
+
     if (fxCurEl && fxEq) {
       fxCurEl.addEventListener('change', () => {
-        fxEq.textContent = U.fxUnitOf(fxCurEl.value) + ' ' + fxCurEl.value + ' =';
         if (fxRateEl) fxRateEl.value = '';
+        if (fxNote) { fxNote.className = 'fx-note'; fxNote.textContent = ''; }
+        paintFxUi();
       });
     }
+
+    if (fxBtn && fxRateEl) {
+      const idleLabel = fxBtn.innerHTML;
+      fxBtn.addEventListener('click', async () => {
+        const code = fxCurEl ? fxCurEl.value : '';
+        if (!code || code === 'KRW') return;
+        const unit = U.fxUnitOf(code);
+        fxBtn.disabled = true;
+        fxBtn.textContent = '불러오는 중…';
+        if (fxNote) { fxNote.className = 'fx-note'; fxNote.textContent = '최신 환율을 확인하고 있어요…'; }
+        try {
+          const r = await U.fetchKrwRate(code);
+          const amount = U.fxKrwForUnit(r.perUnit, unit);
+          if (amount === null) throw new Error('환율을 읽지 못했어요. 직접 입력해 주세요.');
+          fxRateEl.value = U.fmtNumber(amount, Number.isInteger(amount) ? 0 : 2);
+          if (fxNote) {
+            fxNote.className = 'fx-note ok';
+            fxNote.textContent = (r.date ? r.date + ' 기준 · ' : '') + unit + ' ' + code + ' = ' +
+              U.fmtKrw(amount) + ' · 필요하면 직접 고쳐도 돼요.';
+          }
+          UI.toast('최신 환율을 채웠어요.', 'ok');
+        } catch (err) {
+          if (fxNote) {
+            fxNote.className = 'fx-note err';
+            fxNote.textContent = (err && err.message ? err.message : '환율을 불러오지 못했어요. 직접 입력해 주세요.');
+          }
+        } finally {
+          fxBtn.innerHTML = idleLabel;
+          paintFxUi();
+        }
+      });
+    }
+    paintFxUi();
     return function collect() {
       const fxCurrency = fxCurEl ? fxCurEl.value : null;
       const rateRaw = fxRateEl ? fxRateEl.value.trim() : '';
