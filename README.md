@@ -286,7 +286,9 @@ python3 tests/test_v195.py
 python3 tests/test_v196.py
 # 6) 전체 라우트/가로 넘침 스모크 (라이트·다크 × 375/390/430/768/1024/1280 × 19화면)
 python3 tests/route_sweep.py
-# 7) 미리보기 스크린샷 재생성
+# 7) 배포 후 라이브 확인 (GitHub Pages v1.9.6 — 미확정 일괄 확정·환율 불러오기·버전)
+python3 tests/verify_live_v196.py
+# 8) 미리보기 스크린샷 재생성
 python3 tests/shots.py
 python3 tests/shots_v17.py
 python3 tests/shots_v18.py
