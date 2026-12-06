@@ -42,7 +42,7 @@
       '<a class="menu-tile" href="#/guide"><span class="mi">' + UI.icon('home') + '</span><span class="mt">설치 안내</span><span class="ms">홈 화면에 추가하기</span></a>' +
       '</div></div>';
 
-    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.9.8 (PWA)</span></div>' +
+    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.9.9 (PWA)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">저장 위치</span><span class="v">IndexedDB · 연결 시 Supabase</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">서버 · 로그인</span><span class="v">가족 코드(선택)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">오프라인</span><span class="v">' + (navigator.onLine ? '온라인' : '오프라인에서도 동작') + '</span></div></div>' +
@@ -782,7 +782,7 @@
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.9.8 · 화면 밀집도·폰트 소폭 축소(한 화면에 지출 한 줄 더) · 지출 입력 중 예상 원화 실시간 표시(예상 금액 채우기) · 원화 미확정 목록에서 바로 입력·입력한 건 일괄 확정 · 여행 폼 최신 환율 불러오기(open.er-api.com → currency-api) · 여행 요약 6칸 · 전체 1일 평균 추가 · 스크롤하면 하단 독이 활성 탭만 남기고 접힘 · 하단 독 슬라이딩 리퀴드 글래스 렌즈·손가락 드래그 · 통계 섹션 세로 간격 22px 통일 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.9.9 · 하단 플로팅 메뉴를 아이폰 사진 앱처럼 화면 아래쪽에 더 바짝 내림 · 화면 밀집도·폰트 소폭 축소(한 화면에 지출 한 줄 더) · 지출 입력 중 예상 원화 실시간 표시(예상 금액 채우기) · 원화 미확정 목록에서 바로 입력·입력한 건 일괄 확정 · 여행 폼 최신 환율 불러오기(open.er-api.com → currency-api) · 여행 요약 6칸 · 전체 1일 평균 추가 · 스크롤하면 하단 독이 활성 탭만 남기고 접힘 · 하단 독 슬라이딩 리퀴드 글래스 렌즈·손가락 드래그 · 통계 섹션 세로 간격 22px 통일 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
 
     return {
       title: '앱 설정',
