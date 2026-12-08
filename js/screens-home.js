@@ -61,8 +61,11 @@
         const s = Store.summary(feat.id);
         const st = Store.travelStatus(feat);
         const label = st === 'active' ? '여행 중' : st === 'upcoming' ? '곧 떠나요' : '최근 여행';
-        html += '<div class="hero" style="margin-bottom:14px">' +
-          '<div class="hero-top"><div class="hero-name">' + U.esc(feat.name) + '</div><span class="status-chip ' + st + '"><span class="dot"></span>' + label + '</span></div>' +
+        // 카드 전체를 누르면 여행으로 들어간다(v1.9.10) — 내부 버튼(지출 등록·통계)은 각자 동작.
+        html += '<div class="hero hero-link" role="link" tabindex="0" aria-label="' + U.esc(feat.name) + ' 여행 열기"' +
+          ' data-href="#/travel/' + feat.id + '" style="margin-bottom:14px">' +
+          '<div class="hero-top"><div class="hero-name">' + U.esc(feat.name) + '</div><span class="status-chip ' + st + '"><span class="dot"></span>' + label + '</span>' +
+          '<span class="hero-go" aria-hidden="true">›</span></div>' +
           '<div class="hero-meta">' + (feat.country ? U.esc(feat.country) + ' · ' : '') + U.fmtDateShort(feat.startDate) + ' – ' + U.fmtDateShort(feat.endDate) + ' · ' + s.tripDays + '일</div>' +
           '<div class="hero-money"><div class="hero-money-l">' +
           '<div class="hero-total-label">총 지출</div>' +
@@ -70,7 +73,8 @@
           '<div class="hero-sub">사전 결제 포함 · 지출 ' + s.expenseCount + '건</div>' +
           (s.estimatedCount ? '<div class="hero-est">예상 포함 약 ' + U.fmtKrw(s.estimatedTotalKrw) + ' (참고)</div>' : '') +
           '</div>' + UI.mascot('couple', 'hero-mascot') + '</div>' +
-          '<div class="hero-actions"><a class="btn white" href="#/travel/' + feat.id + '">여행 열기</a><a class="btn primary" href="#/travel/' + feat.id + '/new">' + UI.icon('plus', 'i') + '지출 기록</a></div>' +
+          '<div class="hero-actions"><a class="btn primary" href="#/travel/' + feat.id + '/new">' + UI.icon('plus', 'i') + '지출 등록</a>' +
+          '<a class="btn secondary" href="#/travel/' + feat.id + '/stats">' + UI.icon('chart', 'i') + '통계</a></div>' +
           '</div>';
       }
 
@@ -99,7 +103,7 @@
       }
     }
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.9.9 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.9.10 · ' + (window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',
@@ -109,6 +113,7 @@
       html: html,
       actions: '<a class="icon-btn" href="#/travels" aria-label="여행 목록">' + UI.icon('suitcase') + '</a>',
       mount: function (el) {
+        bindHeroLink(el);
         const chip = el.querySelector('#sync-chip');
         if (!chip || !window.Sync) return;
         chip.onclick = async () => {
@@ -128,6 +133,32 @@
 
   function s_unconfirmed(list) {
     return list.some((t) => Store.summary(t.id).unconfirmedCount > 0);
+  }
+
+  /**
+   * 대표 여행 히어로 카드 — 박스 어디를 눌러도 그 여행으로 들어간다(v1.9.10).
+   * 내부의 「지출 등록」·「통계」 링크는 자기 주소로 가야 하므로 건드리지 않고,
+   * 키보드는 카드에 포커스가 있을 때 Enter·Space로 연다(안쪽 링크의 키 입력도 그대로).
+   */
+  function bindHeroLink(el) {
+    const hero = el.querySelector('.hero.hero-link');
+    if (!hero) return;
+    const href = hero.getAttribute('data-href');
+    if (!href) return;
+    const open = function (e) {
+      if (e) e.preventDefault();
+      UI.go(href);
+    };
+    hero.addEventListener('click', function (e) {
+      if (e.defaultPrevented) return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (e.target && e.target.closest && e.target.closest('a, button')) return;
+      open(e);
+    });
+    hero.addEventListener('keydown', function (e) {
+      if (e.target !== hero) return;
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') open(e);
+    });
   }
 
   /* ---------------- 여행 기간 · 커버 사진 (v1.8.0) ---------------- */

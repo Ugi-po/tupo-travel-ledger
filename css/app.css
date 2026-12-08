@@ -552,6 +552,46 @@ html[data-theme="dark"] .hero .hero-actions .btn.primary {
   box-shadow: none;
 }
 
+/* v1.9.10 — 대표 여행 히어로: 「여행 열기」 버튼을 없애고 카드 전체가 열린다 */
+.hero.hero-link {
+  cursor: pointer;
+  transition: transform .16s ease, box-shadow .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.hero.hero-link:hover { transform: translateY(-1px); box-shadow: 0 22px 44px -26px rgba(120, 84, 20, .72); }
+.hero.hero-link:active { transform: translateY(1px) scale(.995); box-shadow: 0 12px 26px -22px rgba(120, 84, 20, .55); }
+.hero.hero-link:focus-visible { outline: 2px solid rgba(28, 29, 31, .62); outline-offset: 3px; }
+html[data-theme="dark"] .hero.hero-link:hover { box-shadow: 0 22px 44px -26px rgba(0, 0, 0, .95); }
+html[data-theme="dark"] .hero.hero-link:active { box-shadow: 0 12px 26px -22px rgba(0, 0, 0, .8); }
+html[data-theme="dark"] .hero.hero-link:focus-visible { outline-color: rgba(232, 185, 94, .75); }
+@media (prefers-reduced-motion: reduce) {
+  .hero.hero-link, .hero .hero-go { transition: none; }
+}
+
+/* 카드가 열린다는 조용한 표시 — 상태 칩 오른쪽의 작은 「›」 */
+.hero .hero-go {
+  flex: none; margin-left: -2px;
+  font-size: 19px; line-height: 1; font-weight: 650;
+  color: rgba(28, 29, 31, .34);
+  transition: transform .16s ease, color .16s ease;
+}
+html[data-theme="dark"] .hero .hero-go { color: rgba(246, 240, 225, .42); }
+.hero.hero-link:hover .hero-go { transform: translateX(2px); color: rgba(28, 29, 31, .54); }
+html[data-theme="dark"] .hero.hero-link:hover .hero-go { color: rgba(246, 240, 225, .66); }
+
+/* 보조 버튼(통계) — 「지출 등록」보다 한 단계 조용한 테두리형, 크림·버터 테마에 맞춘 톤 */
+.hero .hero-actions .btn.secondary {
+  background: rgba(255, 255, 255, .18);
+  border: 1px solid rgba(28, 29, 31, .28);
+  color: rgba(28, 29, 31, .9);
+  box-shadow: none;
+}
+html[data-theme="dark"] .hero .hero-actions .btn.secondary {
+  background: transparent;
+  border-color: rgba(246, 240, 225, .16);
+  color: rgba(246, 240, 225, .74);
+}
+
 .status-chip {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; letter-spacing: -.1px;
