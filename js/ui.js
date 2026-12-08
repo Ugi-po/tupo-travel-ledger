@@ -141,11 +141,119 @@
   }
 
   function closeOverlay() {
+    // 라이트박스가 열려 있으면 잠금(inert·스크롤)까지 함께 풀고 닫는다.
+    if (document.getElementById('lightbox')) { closeLightbox({ restoreFocus: false }); return; }
     const root = document.getElementById('overlay-root');
     if (root) root.innerHTML = '';
   }
 
+  /* ---------------- 이미지 크게 보기 — 라이트박스 (v1.9.11) ----------------
+   * [data-lb] 요소(보통 <button>)를 누르면 그 안의 이미지를 화면 가득 띄운다.
+   *   data-lb-src     : 볼 이미지 주소(없으면 안쪽 <img>의 src)
+   *   data-lb-caption : 이미지 아래 한 줄 설명(없으면 캡션 없음) — 표지 사진 뷰어의 여행명
+   *   data-lb-label   : 대화상자 이름(기본 '이미지 크게 보기')
+   * 열린 동안 뒤 화면(#app)은 inert·aria-hidden + 스크롤 잠금, 닫으면 누른 요소로 포커스 복귀.
+   * 닫는 길: 우상단 × · 배경(이미지 바깥) 탭 · Esc.
+   */
+  const lbState = { trigger: null, viewScroll: 0, viewOverflow: '' };
+
+  function closeLightbox(opts) {
+    opts = opts || {};
+    const host = document.getElementById('overlay-root');
+    const el = host ? host.querySelector('#lightbox') : null;
+    if (!el) return false;
+    const view = document.getElementById('view');
+    if (view) {
+      view.style.overflow = lbState.viewOverflow || '';
+      view.scrollTop = lbState.viewScroll;   // overflow를 되돌리는 사이 0으로 밀리는 브라우저 방어
+    }
+    document.documentElement.classList.remove('lb-open');
+    const app = document.getElementById('app');
+    if (app) {
+      try { app.inert = false; } catch (e) { /* inert 미지원 */ }
+      app.removeAttribute('aria-hidden');
+    }
+    host.innerHTML = '';
+    const trg = lbState.trigger;
+    lbState.trigger = null;
+    if (opts.restoreFocus !== false && trg && document.contains(trg) && typeof trg.focus === 'function') {
+      try { trg.focus({ preventScroll: true }); } catch (e) { try { trg.focus(); } catch (e2) { /* noop */ } }
+    }
+    return true;
+  }
+
+  function openLightbox(src, opts) {
+    opts = opts || {};
+    const url = String(src || '');
+    if (!url) return null;
+    const host = document.getElementById('overlay-root');
+    if (!host) return null;
+    closeLightbox({ restoreFocus: false });
+    const cap = opts.caption ? String(opts.caption) : '';
+    const label = opts.label || '이미지 크게 보기';
+    host.innerHTML =
+      '<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="' + U.esc(label) + '">' +
+      '<button type="button" class="lb-close" id="lb-close" aria-label="닫기" title="닫기">' + icon('x') + '</button>' +
+      '<figure class="lb-fig' + (cap ? ' has-cap' : '') + '">' +
+      '<img class="lb-img" src="' + U.esc(url) + '" alt="' + U.esc(opts.alt || cap) + '" decoding="async" draggable="false">' +
+      (cap ? '<figcaption class="lb-cap">' + U.esc(cap) + '</figcaption>' : '') +
+      '</figure></div>';
+    const el = host.querySelector('#lightbox');
+    lbState.trigger = opts.trigger || null;
+    const view = document.getElementById('view');
+    lbState.viewScroll = view ? view.scrollTop : 0;
+    lbState.viewOverflow = view ? view.style.overflow : '';
+    if (view) view.style.overflow = 'hidden';
+    document.documentElement.classList.add('lb-open');
+    const app = document.getElementById('app');
+    if (app) {
+      try { app.inert = true; } catch (e) { /* inert 미지원 */ }
+      app.setAttribute('aria-hidden', 'true');
+    }
+    el.addEventListener('click', function (e) {
+      const t = e.target;
+      if (t && t.closest && t.closest('#lb-close')) { closeLightbox(); return; }
+      if (t && t.closest && t.closest('.lb-img')) return;   // 이미지 자체를 눌러도 닫지 않는다
+      closeLightbox();                                      // 배경(이미지 바깥) 탭
+    });
+    const btn = el.querySelector('#lb-close');
+    if (btn && typeof btn.focus === 'function') btn.focus({ preventScroll: true });
+    return el;
+  }
+
+  // [data-lb] 열기 — 화면마다 따로 붙이지 않고 문서 하나에서 위임받는다.
+  document.addEventListener('click', function (ev) {
+    const t = ev.target && ev.target.closest ? ev.target.closest('[data-lb]') : null;
+    if (!t) return;
+    const img = t.querySelector('img');
+    const src = t.getAttribute('data-lb-src') || (img ? img.getAttribute('src') : '') || '';
+    if (!src) return;
+    ev.preventDefault();
+    openLightbox(src, {
+      caption: t.getAttribute('data-lb-caption') || '',
+      label: t.getAttribute('data-lb-label') || '',
+      alt: t.getAttribute('data-lb-alt') || '',
+      trigger: t
+    });
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (!document.getElementById('lightbox')) return;
+    if (ev.key === 'Escape' || ev.key === 'Esc') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeLightbox();
+      return;
+    }
+    if (ev.key === 'Tab') {                                  // 대화상자 안에 포커스를 붙잡아 둔다
+      ev.preventDefault();
+      const c = document.getElementById('lb-close');
+      if (c && typeof c.focus === 'function') c.focus({ preventScroll: true });
+    }
+  }, true);
+
   function overlay(innerHtml, onMount) {
+    if (document.getElementById('lightbox')) closeLightbox({ restoreFocus: false });
     const root = document.getElementById('overlay-root');
     root.innerHTML = '<div class="overlay" id="overlay"><div class="sheet" role="dialog" aria-modal="true">' + innerHtml + '</div></div>';
     const ov = root.querySelector('.overlay');
@@ -750,7 +858,11 @@
     const bar = document.getElementById('appbar');
     if (!cfg) cfg = {};
     if (cfg.brand) {
-      bar.innerHTML = '<div class="brand"><img class="logo" src="icons/icon-192.png" alt="투포" width="36" height="36"><div class="title-wrap">' +
+      // 앱 로고(v1.9.11) — 누르면 앱 아이콘만 크게 본다. 앱바는 홈에서만 브랜드형이다.
+      bar.innerHTML = '<div class="brand">' +
+        '<button type="button" class="logo-btn" data-lb data-lb-src="icons/icon-512.png" data-lb-label="앱 아이콘 크게 보기" aria-label="앱 아이콘 크게 보기" title="앱 아이콘 크게 보기">' +
+        '<img class="logo" src="icons/icon-192.png" alt="투포" width="36" height="36"></button>' +
+        '<div class="title-wrap">' +
         '<div class="t1">' + U.esc(cfg.title || '투포 여행 가계부') + '</div>' +
         '<div class="t2">' + U.esc(cfg.sub || '') + '</div></div></div>' +
         (cfg.actions || '');
@@ -997,6 +1109,7 @@
 
   const UI = {
     icon, catIcon, catGlyph, route, go, toast, overlay, closeOverlay, confirm: confirmDialog, alert: alertDialog,
+    lightbox: openLightbox, closeLightbox,
     query: queryNow, path: pathNow, openTravelSwitcher,
     prompt: promptSheet, formSheet, payerPill, payerFace, payerName, payerLead, mascot, statusChip, emptyState, progressBar,
     backupStatusLine, currentTravelId, render, rerender, tabbarHtml, renderTabbar, placeIndicator, renderSidebar,

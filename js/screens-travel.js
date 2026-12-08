@@ -77,8 +77,14 @@
     const maxPayer = Math.max(s.byPayer['빅포'], s.byPayer['소포'], s.byPayer['공동 비용'], 1);
 
     let html = '';
+    // 표지 사진(v1.9.11) — 썸네일을 누르면 그 사진만 크게 본다(캡션은 여행명).
+    const coverThumb = t.coverImage
+      ? '<button type="button" class="hero-cover" data-lb data-lb-caption="' + U.esc(t.name) + '" data-lb-label="표지 사진 크게 보기"' +
+        ' aria-label="' + U.esc(t.name) + ' 표지 사진 크게 보기" title="표지 사진 크게 보기">' +
+        '<img src="' + U.esc(t.coverImage) + '" alt=""></button>'
+      : '';
     html += '<div class="hero">' +
-      '<div class="hero-top">' + (t.coverImage ? '<div class="hero-cover"><img src="' + U.esc(t.coverImage) + '" alt=""></div>' : '') +
+      '<div class="hero-top">' + coverThumb +
       '<div class="hero-name">' + U.esc(t.name) + '</div>' +
       '<span class="status-chip ' + st + '"><span class="dot"></span>' + statusLabel + '</span></div>' +
       '<div class="hero-meta">' + (t.country ? U.esc(t.country) + ' · ' : '') + U.fmtDateShort(t.startDate) + ' – ' + U.fmtDateShort(t.endDate) + ' · ' + s.tripDays + '일</div>' +
