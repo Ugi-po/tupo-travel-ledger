@@ -40,9 +40,9 @@
 
   function dayHead(g) {
     if (g.type === 'prep') {
-      // v1.10.0 (B1) — 날짜 기준 묶음은 「여행 전 지출」. 여행 중 지출에도 포함된다는 1줄 안내를 부제로 둔다.
+      // v1.10.1 — 날짜 기준 묶음은 「여행 전 지출」. 부제 「여행 중 지출에 포함」은 없애고 이름·금액만 둔다.
       return '<div class="day-head"><span class="di">' + UI.icon('suitcase') + '</span><span>여행 전 지출</span>' +
-        '<span class="d-day">여행 중 지출에 포함</span><span class="d-sum">' + U.fmtKrw(g.krw) + '</span></div>';
+        '<span class="d-sum">' + U.fmtKrw(g.krw) + '</span></div>';
     }
     return '<div class="day-head"><span class="di">' + UI.icon('calendar') + '</span><span>' + U.fmtDayLong(g.date) + '</span>' +
       '<span class="d-day">' + g.dayIndex + '일차</span><span class="d-sum">' + U.fmtKrw(g.krw) + '</span></div>';

@@ -103,7 +103,7 @@
       }
     }
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.10.0 · ' + (window.Sync && Sync.restoredInfo && Sync.restoredInfo() ? '동기화 꺼짐(복원됨)' : window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.10.1 · ' + (window.Sync && Sync.restoredInfo && Sync.restoredInfo() ? '동기화 꺼짐(복원됨)' : window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',
@@ -594,7 +594,7 @@
       '<div class="range-cal" id="tf-cal" hidden></div>' +
       '<div class="field-row mt10"><div><div class="help" style="margin:0 0 5px">시작일</div><input class="input" id="tf-start" type="date" value="' + U.esc(start) + '" required></div>' +
       '<div><div class="help" style="margin:0 0 5px">종료일</div><input class="input" id="tf-end" type="date" value="' + U.esc(end) + '" required></div></div>' +
-      '<div class="help">달력에서 시작일 → 종료일을 차례로 탭하면 기간이 한 번에 채워집니다(직접 입력도 가능). 시작일 전에 쓴 지출은 <b>여행 전 지출</b>로 모입니다(여행 중 지출에 포함).</div></div>' +
+      '<div class="help">달력에서 시작일 → 종료일을 차례로 탭하면 기간이 한 번에 채워집니다(직접 입력도 가능). 시작일 전에 쓴 지출은 <b>여행 전 지출</b>로 모입니다.</div></div>' +
       '<div class="form-section"><label class="form-label">여행 커버 사진 <span class="opt">선택</span></label>' +
       coverPickHtml(t) + '</div>' +
       '<div class="form-section"><label class="form-label" for="tf-fx-currency">기준 환율 <span class="opt">선택</span></label>' +
