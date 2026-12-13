@@ -40,8 +40,9 @@
 
   function dayHead(g) {
     if (g.type === 'prep') {
-      return '<div class="day-head"><span class="di">' + UI.icon('suitcase') + '</span><span>사전 준비</span>' +
-        '<span class="d-day">여행 전</span><span class="d-sum">' + U.fmtKrw(g.krw) + '</span></div>';
+      // v1.10.0 (B1) — 날짜 기준 묶음은 「여행 전 지출」. 여행 중 지출에도 포함된다는 1줄 안내를 부제로 둔다.
+      return '<div class="day-head"><span class="di">' + UI.icon('suitcase') + '</span><span>여행 전 지출</span>' +
+        '<span class="d-day">여행 중 지출에 포함</span><span class="d-sum">' + U.fmtKrw(g.krw) + '</span></div>';
     }
     return '<div class="day-head"><span class="di">' + UI.icon('calendar') + '</span><span>' + U.fmtDayLong(g.date) + '</span>' +
       '<span class="d-day">' + g.dayIndex + '일차</span><span class="d-sum">' + U.fmtKrw(g.krw) + '</span></div>';
@@ -283,7 +284,7 @@
 
     function chipsHtml(c) {
       const chips = [{ key: 'all', label: '전체', n: c.items.length }].concat(
-        c.groupsAll.map((g) => ({ key: g.key, label: g.type === 'prep' ? '사전 준비' : g.dayIndex + '일차', n: g.count }))
+        c.groupsAll.map((g) => ({ key: g.key, label: g.type === 'prep' ? '여행 전 지출' : g.dayIndex + '일차', n: g.count }))
       );
       return chips.map((ch) => '<button class="chip ' + (listState.filter === ch.key ? 'on' : '') + '" data-filter="' + ch.key + '">' + ch.label +
         '<span class="cnt">' + ch.n + '</span></button>').join('');
@@ -347,7 +348,7 @@
       '<div class="search-row"><div class="search-field exp-search' + ((listState.q || '').trim() ? ' has-clear' : '') + '">' +
       '<span class="si">' + UI.icon('search') + '</span>' +
       '<input class="input" id="exp-q" type="search" enterkeyhint="search" autocomplete="off" aria-label="지출 검색" ' +
-      'placeholder="지출 내역·장소·카테고리·메모 검색" value="' + U.esc(listState.q || '') + '">' +
+      'placeholder="지출·장소·카테고리·메모 검색" value="' + U.esc(listState.q || '') + '">' +
       '<button type="button" class="q-clear" id="exp-q-clear" aria-label="검색어 지우기"' + ((listState.q || '').trim() ? '' : ' hidden') + '>×</button>' +
       '</div></div>' +
       '<div class="filter-bar payer-bar"><div class="fl" id="exp-payer-label">' + U.esc(payerLabel()) + '</div>' +
@@ -445,9 +446,26 @@
       if (!t) { UI.toast('여행을 찾을 수 없습니다.', 'err'); return; }
       if (format === 'pdf') return LedgerIO.exportPdf(travelId);
       const rows = Store.exportRows(travelId);
-      if (rows.length <= 1) { UI.toast('내보낼 지출이 없습니다.', 'err'); return; }
       const stamp = U.todayISO();
-      const base = U.safeFileName(t.name) + '_지출내역_' + stamp;
+      const safeName = U.safeFileName(t.name);
+      if (rows.length <= 1) {
+        // v1.10.0 (개선5) — 지출 0건이면 엑셀은 요약 시트 1장만 저장한다. CSV·PDF는 계속 막되 이유를 함께 알린다.
+        if (format !== 'xlsx') {
+          UI.toast(format === 'csv' ? '내보낼 지출이 없습니다. CSV는 지출 표만 담습니다.' : '내보낼 지출이 없습니다.', 'err');
+          return;
+        }
+        try {
+          const blob = Spreadsheet.buildXlsx([
+            { name: '요약', rows: Store.summaryRows(travelId), widths: [26, 18, 12, 10], merges: ['A1:D1'], freeze: false, headerRow: false }
+          ]);
+          U.downloadBlob(blob, safeName + '_요약_' + stamp + '.xlsx');
+          UI.toast('지출이 없어 요약 시트만 저장했어요.', 'ok');
+        } catch (e) {
+          UI.toast('내보내기 실패: ' + e.message, 'err');
+        }
+        return;
+      }
+      const base = safeName + '_지출내역_' + stamp;
       try {
         if (format === 'csv') {
           U.downloadBlob(Spreadsheet.buildCsv(rows), base + '.csv');
@@ -464,7 +482,7 @@
     exportPdf: function (travelId) {
       const t = Store.travel(travelId);
       if (!t) { UI.toast('여행을 찾을 수 없습니다.', 'err'); return; }
-      if (!Store.expensesOf(travelId).length) { UI.toast('내보낼 지출이 없습니다.', 'err'); return; }
+      if (!Store.expensesOf(travelId).length) { UI.toast('내보낼 지출이 없습니다. PDF 리포트는 지출 내역이 있어야 만들 수 있어요.', 'err'); return; }
       UI.toast('A4 리포트를 만드는 중…');
       // 토스트가 먼저 그려진 뒤 캔버스 렌더링이 시작되도록 한 프레임 양보
       setTimeout(function () {

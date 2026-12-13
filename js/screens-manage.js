@@ -42,7 +42,7 @@
       '<a class="menu-tile" href="#/guide"><span class="mi">' + UI.icon('home') + '</span><span class="mt">설치 안내</span><span class="ms">홈 화면에 추가하기</span></a>' +
       '</div></div>';
 
-    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.9.11 (PWA)</span></div>' +
+    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.10.0 (PWA)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">저장 위치</span><span class="v">IndexedDB · 연결 시 Supabase</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">서버 · 로그인</span><span class="v">가족 코드(선택)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">오프라인</span><span class="v">' + (navigator.onLine ? '온라인' : '오프라인에서도 동작') + '</span></div></div>' +
@@ -376,6 +376,158 @@
   });
 
   /* ---------------- 휴지통 ---------------- */
+  /**
+   * v1.10.0 (R1) — 백업 복원 방식 3택 시트. 고른 값을 돌려주고, 취소하 null.
+   * ②는 백업 이후 상대가 추가한 항목이 삭제 표시되는 건수를 미리 알려 준다.
+   */
+  function restoreModeSheet(opts) {
+    opts = opts || {};
+    const n = opts.deleteCount;
+    const nTxt = (n === null || n === undefined)
+      ? '상대 기기에서 백업 이후 추가한 항목이 있으면 삭제 표시됩니다(지금 확인하지 못했습니다).'
+      : '상대 기기에서 백업 이후 추가한 항목 <b>' + n + '건</b>이 삭제 표시됩니다(지금 기준).';
+    return new Promise((resolve) => {
+      const body =
+        '<div class="grip"></div><h3>복원 방법을 고르세요</h3>' +
+        '<div class="sheet-sub">백업으로 이 기기 기록을 되돌립니다. 동기화 중이라 다른 기기를 어떻게 할지도 함께 정합니다.</div>' +
+        '<div class="list">' +
+        '<button class="list-row" data-mode="①"><div class="lr-main"><div class="lr-title">① 이 기기만 되돌리기 <span class="badge gray">기본</span></div>' +
+        '<div class="lr-sub">동기화를 끄고 이 기기만 백업 내용으로 바꿉니다. 다른 기기 기록은 서버에 그대로 남습니다.</div></div><span class="chev">' + UI.icon('chev') + '</span></button>' +
+        '<button class="list-row" data-mode="②"><div class="lr-main"><div class="lr-title">② 모든 기기를 이 백업으로</div>' +
+        '<div class="lr-sub">' + nTxt + ' 되돌릴 수 없으니 상대 기기와 먼저 이야기해 주세요.</div></div><span class="chev">' + UI.icon('chev') + '</span></button>' +
+        '<button class="list-row" data-mode="③"><div class="lr-main"><div class="lr-title">③ 새 가족 코드로 분리</div>' +
+        '<div class="lr-sub">새 코드를 만들어 이 기기 기록을 그 방에 올립니다. 지금 코드 방은 건드리지 않습니다.</div></div><span class="chev">' + UI.icon('chev') + '</span></button>' +
+        '</div>' +
+        '<div class="sheet-actions"><button class="btn ghost" data-x="cancel">취소</button></div>';
+      const { root } = UI.overlay(body);
+      root.querySelector('[data-x="cancel"]').onclick = () => { UI.closeOverlay(); resolve(null); };
+      root.querySelectorAll('[data-mode]').forEach((b) => {
+        b.onclick = () => { const m = b.getAttribute('data-mode'); UI.closeOverlay(); resolve(m); };
+      });
+    });
+  }
+
+  /** 동기화 재연결 방식 2택 — (기본) 병합 / 덮어쓰기 */
+  function reconnectModeSheet(code) {
+    return new Promise((resolve) => {
+      const body =
+        '<div class="grip"></div><h3>동기화를 다시 켤까요?</h3>' +
+        '<div class="sheet-sub"><b>' + U.esc(code) + '</b> 방의 기록과 이 기기 기록을 어떻게 맞출지 고르세요.</div>' +
+        '<div class="list">' +
+        '<button class="list-row" data-mode="merge"><div class="lr-main"><div class="lr-title">병합 <span class="badge green">기본</span></div>' +
+        '<div class="lr-sub">양쪽 기록을 합칩니다. 같은 항목은 나중에 고친 쪽이 남습니다.</div></div><span class="chev">' + UI.icon('chev') + '</span></button>' +
+        '<button class="list-row" data-mode="overwrite"><div class="lr-main"><div class="lr-title">이 기기 기록으로 덮어쓰기</div>' +
+        '<div class="lr-sub">이 기기의 기록을 서버 기준으로 올립니다. 서버에만 있던 항목은 남습니다.</div></div><span class="chev">' + UI.icon('chev') + '</span></button>' +
+        '</div>' +
+        '<div class="sheet-actions"><button class="btn ghost" data-x="cancel">취소</button></div>';
+      const { root } = UI.overlay(body);
+      root.querySelector('[data-x="cancel"]').onclick = () => { UI.closeOverlay(); resolve(null); };
+      root.querySelectorAll('[data-mode]').forEach((b) => {
+        b.onclick = () => { const m = b.getAttribute('data-mode'); UI.closeOverlay(); resolve(m); };
+      });
+    });
+  }
+
+  /** 복원 실행 — 데이터 복원 + 동기화 모드 적용을 한곳에서 처리한다. */
+  async function runRestore(obj) {
+    let preview = null;
+    if (window.Sync && Sync.state.enabled) {
+      preview = await Sync.previewRestore(obj);
+    }
+    const counts = obj.counts || {};
+    let mode = null;
+    if (window.Sync && Sync.state.enabled) {
+      mode = await restoreModeSheet({ deleteCount: (preview && preview.ok) ? preview.deleteCount : null });
+      if (!mode) return { cancelled: true };
+      if (mode === '②') {
+        const ok = await UI.confirm({
+          title: '모든 기기를 이 백업으로 되돌릴까요?',
+          message: '내보낸 시각: <b>' + U.fmtDateTime(obj.exportedAt) + '</b><br>여행 ' + (counts.travels !== undefined ? counts.travels : obj.travels.length) +
+            ' · 지출 ' + (counts.expenses !== undefined ? counts.expenses : obj.expenses.length) + ' · 카드 ' + obj.cards.length +
+            '<br><br>' + ((preview && preview.ok) ? '상대 기기에서 백업 이후 추가한 항목 <b>' + preview.deleteCount + '건</b>이 삭제 표시됩니다.' : '상대 기기 기록에도 반영됩니다.') +
+            '<br>현재 데이터는 <b>복원 전 자동 백업</b>으로 먼저 보관됩니다.',
+          confirmText: '모든 기기에 반영', danger: true
+        });
+        if (!ok) return { cancelled: true };
+      }
+    } else {
+      const ok = await UI.confirm({
+        title: '이 백업으로 복원할까요?',
+        message: '내보낸 시각: <b>' + U.fmtDateTime(obj.exportedAt) + '</b><br>여행 ' + (counts.travels !== undefined ? counts.travels : obj.travels.length) + ' · 지출 ' + (counts.expenses !== undefined ? counts.expenses : obj.expenses.length) + ' · 카드 ' + obj.cards.length +
+          '<br><br>현재 데이터는 <b>복원 전 자동 백업</b>으로 먼저 보관됩니다.',
+        confirmText: '복원'
+      });
+      if (!ok) return { cancelled: true };
+    }
+
+    const at = U.nowISO();
+    const res = await Store.restoreFromPayload(obj);
+    let syncNote = '';
+    if (window.Sync) {
+      const chosen = mode || '①';
+      if (chosen === '③') {
+        const code = Sync.newCode();
+        const ok = await UI.confirm({
+          title: '새 가족 코드로 분리할까요?',
+          message: '새 코드: <b style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">' + U.esc(code) + '</b><br>이 기기의 복원된 기록을 이 코드 방에 올립니다.',
+          confirmText: '만들고 연결'
+        });
+        if (ok) {
+          UI.toast('복원된 기록을 새 코드 방에 올리는 중…');
+          const out = await Sync.applyRestoreMode('③', { at: at, roomKey: code });
+          syncNote = ' · 새 가족 코드 ' + (out && out.roomKey ? out.roomKey : code);
+        }
+      } else if (chosen === '②') {
+        UI.toast('복원된 기록을 모든 기기에 반영하는 중…');
+        const out = await Sync.applyRestoreMode('②', { at: at });
+        if (out && out.ok === false) {
+          UI.toast('동기화 반영에 실패했어요. 동기화를 잠시 멈췄으니 설정에서 「지금 동기화」를 눌러 이어서 진행해 주세요.', 'err');
+        } else {
+          syncNote = ' · 모든 기기에 반영';
+        }
+      } else {
+        await Sync.applyRestoreMode('①', { at: at });
+        syncNote = ' · 동기화 꺼짐(이 기기만)';
+      }
+    }
+    return { res: res, syncNote: syncNote };
+  }
+
+  /** 휴지통의 동기화 충돌 후보 섹션 — 후보가 있을 때만 보이고, 배지 수 = 복구 버튼 수 */
+  function mountTrashConflicts(el) {
+    if (!window.Sync || !Sync.conflictCandidates) return;
+    Sync.conflictCandidates().then((list) => {
+      const box = el.querySelector('#trash-conflicts');
+      const listEl = el.querySelector('#trash-conflict-list');
+      const cnt = el.querySelector('#trash-conflict-count');
+      if (!box || !listEl || !list || !list.length) return;
+      box.hidden = false;
+      if (cnt) cnt.textContent = list.length + '건';
+      listEl.innerHTML = list.map((c) => {
+        const p = c.savedPayload || {};
+        const title = p.title || p.name || c.itemId;
+        const sub = c.itemType === 'expense'
+          ? (U.fmtDateShort(p.date || '') + ' · ' + U.fmtLocal(p.localAmount, p.currency))
+          : c.itemType;
+        return '<div class="list-row"><div class="lr-main"><div class="lr-title">' + U.esc(title) + '</div>' +
+          '<div class="lr-sub">' + U.esc(sub) + '<br>' + U.fmtDateTime(c.at) + ' 삭제 · 동기화 충돌</div></div>' +
+          '<button class="btn sm soft" data-cf="' + U.esc(c.key) + '">되살리기</button></div>';
+      }).join('');
+      listEl.querySelectorAll('[data-cf]').forEach((b) => {
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            await Sync.restoreConflict(b.getAttribute('data-cf'));
+            UI.toast('충돌로 보관된 항목을 되살렸어요.', 'ok');
+          } catch (e) {
+            b.disabled = false;
+            UI.toast(e.message || String(e), 'err');
+          }
+        };
+      });
+    }).catch(() => {});
+  }
+
   UI.route('/trash', function () {
     const deleted = Store.state.expenses.filter((e) => e.deleted);
     const byTravel = {};
@@ -384,9 +536,13 @@
       byTravel[e.travelId].push(e);
     });
     let html = '<div class="info-box"><span class="ii">' + UI.icon('trash') + '</span><div>삭제한 지출은 즉시 사라지지 않고 <b>휴지통</b>에 보관됩니다. 원래 여행으로 복구하거나 영구 삭제할 수 있습니다.</div></div>';
+    // v1.10.0 (R3) — 동기화 충돌로 지워진 항목(후보 1건) 섹션. 후보 수만큼 「되살리기」 버튼이 생긴다.
+    html += '<div class="section" id="trash-conflicts" hidden><div class="section-head"><h2>동기화 충돌로 지워진 항목</h2><span class="sub" id="trash-conflict-count">0건</span></div>' +
+      '<div class="list" id="trash-conflict-list"></div>' +
+      '<div class="help">다른 기기에서 고친 내용이 이 기기의 삭제와 부딪혀 버려질 때 1건씩 보관합니다. 「되살리기」를 누르면 그 내용으로 복구됩니다.</div></div>';
     if (!deleted.length) {
       html += '<div class="card pad mt16">' + UI.emptyState('🗑️', '휴지통이 비어 있어요', '지출을 삭제하면 이곳에서 복구할 수 있습니다.', '') + '</div>';
-      return { title: '휴지통', sub: '0건', tab: 'more', backTo: '#/more', html: html };
+      return { title: '휴지통', sub: '0건', tab: 'more', backTo: '#/more', html: html, mount: mountTrashConflicts };
     }
     html += '<div class="section"><div class="section-head"><h2>삭제된 지출</h2><span class="sub">' + deleted.length + '건</span></div>';
     Object.keys(byTravel).forEach((tid) => {
@@ -409,6 +565,7 @@
       backTo: '#/more',
       html: html,
       mount: function (el) {
+        mountTrashConflicts(el);
         el.querySelectorAll('[data-restore]').forEach((b) => {
           b.onclick = async () => {
             await Store.restoreExpense(b.getAttribute('data-restore'));
@@ -516,16 +673,10 @@
               await UI.alert({ title: '복원할 수 없습니다', message: '<div class="info-box danger" style="margin-top:6px"><span class="ii">' + UI.icon('alert') + '</span><div>' + v.errors.map(U.esc).join('<br>') + '</div></div>' });
               return;
             }
-            const counts = obj.counts || {};
-            const ok = await UI.confirm({
-              title: '이 백업으로 복원할까요?',
-              message: '내보낸 시각: <b>' + U.fmtDateTime(obj.exportedAt) + '</b><br>여행 ' + (counts.travels !== undefined ? counts.travels : obj.travels.length) + ' · 지출 ' + (counts.expenses !== undefined ? counts.expenses : obj.expenses.length) + ' · 카드 ' + obj.cards.length +
-                '<br><br>현재 데이터는 <b>복원 전 자동 백업</b>으로 먼저 보관됩니다.',
-              confirmText: '복원'
-            });
-            if (!ok) return;
-            const res = await Store.restoreFromPayload(obj);
-            UI.toast('복원 완료 · 여행 ' + res.travels + ' · 지출 ' + res.expenses + '건', 'ok');
+            const out = await runRestore(obj);
+            if (!out || out.cancelled) return;
+            const res = out.res || {};
+            UI.toast('복원 완료 · 여행 ' + (res.travels || 0) + ' · 지출 ' + (res.expenses || 0) + '건' + (out.syncNote || '') + (res.settingsKept ? ' · 설정은 이 기기 값을 유지했습니다' : ''), 'ok');
             UI.go('#/home');
           } catch (e) {
             UI.alert({ title: '복원 실패', message: '<div class="info-box danger">' + UI.icon('alert') + '<div>' + U.esc(e.message) + '</div></div>' });
@@ -537,15 +688,11 @@
           b.onclick = async () => {
             const rec = Store.state.backups.find((x) => x.id === b.getAttribute('data-slot'));
             if (!rec || !rec.data) return;
-            const ok = await UI.confirm({
-              title: '이 시점으로 복원할까요?',
-              message: U.fmtDateTime(rec.at) + ' (' + kindLabel(rec.kind) + ')<br>현재 데이터는 복원 전 자동 백업으로 보관됩니다.',
-              confirmText: '복원'
-            });
-            if (!ok) return;
             try {
-              const res = await Store.restoreFromPayload(rec.data);
-              UI.toast('복원 완료 · 지출 ' + res.expenses + '건', 'ok');
+              const out = await runRestore(rec.data);
+              if (!out || out.cancelled) return;
+              const res = out.res || {};
+              UI.toast('복원 완료 · 지출 ' + (res.expenses || 0) + '건' + (out.syncNote || '') + (res.settingsKept ? ' · 설정은 이 기기 값을 유지했습니다' : ''), 'ok');
               UI.go('#/home');
             } catch (e) { UI.toast('복원 실패: ' + e.message, 'err'); }
           };
@@ -594,6 +741,7 @@
     const enabled = !!Sync.state.enabled;
     const code = Sync.state.roomKey || '';
     const lastCode = (Store.setting('sync', null) || {}).roomKey || '';
+    const restored = Sync.restoredInfo ? Sync.restoredInfo() : null;
 
     let html = '<div class="card pad sync-hero">' +
       '<div class="row between" style="align-items:flex-start;gap:12px">' +
@@ -606,6 +754,12 @@
       '<div class="kv"><span class="k">마지막 동기화</span><span class="v" id="sync-last">' + (Sync.state.lastSyncAt ? U.fmtDateTime(Sync.state.lastSyncAt) : '아직 없음') + '</span></div>' +
       '<div class="kv"><span class="k">업로드 대기</span><span class="v" id="sync-pending">' + Sync.state.pending + '건</span></div>' +
       '</div>';
+
+    if (restored) {
+      // v1.10.0 (R1) — 복원하며 동기화를 끈 상태를 계속 알린다(꺼진 줄 모르는 기간이 곱 데이터 분기).
+      html += '<div class="info-box warn mt16"><span class="ii">' + UI.icon('alert') + '</span><div><b>동기화 꺼짐(복원됨)</b><br>' +
+        U.fmtDateTime(restored.at) + ' 백업으로 복원한 뒤 이 기기만 쓰는 상태입니다. 다시 연결하면 두 기기 기록을 병합합니다.</div></div>';
+    }
 
     if (enabled) {
       html += '<div class="section"><div class="section-head"><h2>가족 코드</h2><span class="sub">두 기기가 같은 코드를 씀</span></div><div class="card pad">' +
@@ -624,6 +778,7 @@
         '<label class="form-label" for="sync-input">가족 코드 <span class="req">8자 이상</span></label>' +
         '<input class="input" id="sync-input" type="text" placeholder="tupo-xxxx-xxxx" value="' + U.esc(lastCode) + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="40">' +
         '<div class="help" id="sync-input-help">다른 기기에서 만든 코드를 그대로 입력하세요. 연결 전에 이 기기의 데이터를 자동 백업합니다.</div>' +
+        '<div class="help">가족 코드를 바꾸면 이 기기의 업로드 대기·삭제 표시를 새 코드 기준으로 다시 만듭니다.</div>' +
         '<button class="btn primary wide mt16" type="button" data-act="connect">연결하기</button></div></div>';
     }
 
@@ -690,12 +845,21 @@
           }
           connectBtn.disabled = true;
           try {
-            await Sync.connect(code);
-            UI.toast('가족 코드에 연결했어요.', 'ok');
+            // v1.10.0 (R1) — 복원 뒤 다시 켜는 경우 병합/덮어쓰기를 고르게 한다(기본 병합).
+            let reconnectMode = 'merge';
+            const rest = Sync.restoredInfo ? Sync.restoredInfo() : null;
+            if (rest) {
+              const picked = await reconnectModeSheet(code);
+              if (!picked) { connectBtn.disabled = false; return; }
+              reconnectMode = picked;
+            }
+            await Sync.connect(code, { reconnectMode: reconnectMode });
+            UI.toast(reconnectMode === 'overwrite' ? '이 기기 기록으로 다시 연결했어요.' : '가족 코드에 연결했어요.', 'ok');
             await UI.render();
           } catch (e) {
             connectBtn.disabled = false;
             UI.toast(e.message || String(e), 'err');
+            await UI.render();
           }
         };
 
@@ -782,7 +946,7 @@
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.9.11 · 표지 사진·앱 로고를 눌러 이미지만 크게 보기(전체 화면 라이트박스) · 홈 대표 여행 카드 전체를 눌러 여행으로(「지출 등록」·「통계」 버튼) · 하단 플로팅 메뉴를 아이폰 사진 앱처럼 화면 아래쪽에 더 바짝 내림 · 화면 밀집도·폰트 소폭 축소(한 화면에 지출 한 줄 더) · 지출 입력 중 예상 원화 실시간 표시(예상 금액 채우기) · 원화 미확정 목록에서 바로 입력·입력한 건 일괄 확정 · 여행 폼 최신 환율 불러오기(open.er-api.com → currency-api) · 여행 요약 6칸 · 전체 1일 평균 추가 · 스크롤하면 하단 독이 활성 탭만 남기고 접힘 · 하단 독 슬라이딩 리퀴드 글래스 렌즈·손가락 드래그 · 통계 섹션 세로 간격 22px 통일 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.10.0 · 「사전 준비」 → 「여행 전 지출」 개명·결제 주체 기준 통일 · 백업 복원 방식 3택(이 기기만·모든 기기·새 코드) · 동기화 삭제 우선 + 충돌 복구 후보 · 서버 시각 기준 동기화 · 백업에 가족 코드 제외 · 서비스워커 CORE 원자 설치와 자산 버전 키 · CSV 수식 무력화 · 지출 0건 엑셀 요약 저장 · PDF 결제 주체 % 통일 · 저장 공간 영구 저장 요청 · 여행 폼 입력 보호 · 표지 사진·앱 로고를 눌러 이미지만 크게 보기(전체 화면 라이트박스) · 홈 대표 여행 카드 전체를 눌러 여행으로(「지출 등록」·「통계」 버튼) · 하단 플로팅 메뉴를 아이폰 사진 앱처럼 화면 아래쪽에 더 바짝 내림 · 화면 밀집도·폰트 소폭 축소(한 화면에 지출 한 줄 더) · 지출 입력 중 예상 원화 실시간 표시(예상 금액 채우기) · 원화 미확정 목록에서 바로 입력·입력한 건 일괄 확정 · 여행 폼 최신 환율 불러오기(open.er-api.com → currency-api) · 여행 요약 6칸 · 전체 1일 평균 추가 · 스크롤하면 하단 독이 활성 탭만 남기고 접힘 · 하단 독 슬라이딩 리퀴드 글래스 렌즈·손가락 드래그 · 통계 섹션 세로 간격 22px 통일 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 오프라인 우선 PWA</div>';
 
     return {
       title: '앱 설정',

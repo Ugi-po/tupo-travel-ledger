@@ -220,7 +220,7 @@
     const rx = x + w - 18;
     const rows = [
       ['여행 중 지출', U.fmtKrw(s.tripKrw)],
-      ['사전 준비(사전 결제)', U.fmtKrw(s.preKrw)],
+      ['사전 결제', U.fmtKrw(s.preKrw)],
       ['1일 평균 (여행 중)', U.fmtKrw(Math.round(s.dailyAvg))],
       ['1일 평균 (전체)', U.fmtKrw(Math.round(s.dailyAvgAll))]
     ];
@@ -278,7 +278,8 @@
       ctx.fill();
       ctx.restore();
       r.text(it.name, x + 30, ry, { size: 9.6, weight: 600, color: C.ink });
-      const pct = s.totalKrw ? Math.round(it.v / s.totalKrw * 1000) / 10 : 0;
+      const pctBase = it.name === '사전 결제' ? s.totalKrw : s.tripKrw;   // v1.10.0 (개선6) — 통계와 같은 분모
+      const pct = pctBase ? Math.round(it.v / pctBase * 1000) / 10 : 0;
       r.text(U.fmtKrw(it.v), x + w - 58, ry - 1, { size: 10.2, weight: 700, color: C.ink, align: 'right' });
       r.text(pct.toFixed(1) + '%', x + w - 16, ry + 1, { size: 8.4, color: C.muted, align: 'right' });
       // 막대
@@ -361,7 +362,7 @@
   function dayBand(r, g, cont) {
     const gy = r.y;
     fillRound(r.ctx, M, gy, CONTENT_W, 23, 7, C.surface3);
-    const base = g.type === 'prep' ? '사전 준비 · 여행 전' : g.dayIndex + '일차 · ' + U.fmtDayLong(g.date);
+    const base = g.type === 'prep' ? '여행 전 지출 · 여행 전' : g.dayIndex + '일차 · ' + U.fmtDayLong(g.date);
     r.text(cont ? base + ' (계속)' : base, M + 10, gy + 6, { size: 9.4, weight: 700, color: C.ink });
     if (!cont) r.text(g.krw ? U.fmtKrw(g.krw) : '—', PAGE.w - M - 10, gy + 6, { size: 9.4, weight: 700, color: C.ink, align: 'right' });
     r.y = gy + 26;
@@ -372,7 +373,7 @@
     if (!groups.length) return;
     // 표가 페이지 맨 아래에서 시작해 첫 줄만 남는 일을 막는다
     if (r.y + 108 > BOTTOM) r.newPage();
-    sectionTitle(r, '일자별 지출 내역', '사전 준비 포함');
+    sectionTitle(r, '일자별 지출 내역', '여행 전 지출 포함');
     drawTableHeaderRow(r);
 
     const cols = tableCols();
@@ -580,7 +581,7 @@
     const pdf = buildPdf(images, {
       title: t.name + ' 여행 지출 리포트',
       author: '투포 여행 가계부',
-      creator: '투포 여행 가계부 v1.9.11',
+      creator: '투포 여행 가계부 v1.10.0',
       producer: '투포 여행 가계부 (순수 JS PDF)',
       date: now
     });

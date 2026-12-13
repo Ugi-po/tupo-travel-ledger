@@ -22,12 +22,24 @@
     Store.onChange(function () {
       // 폼 입력 중에는 자동 재렌더로 입력이 사라지지 않도록 현재 화면이 폼이면 건너뛴다
       if (document.getElementById('expense-form')) return;
+      // v1.10.0 (개선15) — 여행 정보 폼도 같은 이유로 보호한다(동기화 pull이 입력 중인 칸을 지우지 않게).
+      if (document.getElementById('travel-form')) return;
       // 동기화로 배경 갱신이 올 때 입력 중인 칸(가족 코드 등)을 지우지 않는다
       const ae = document.activeElement;
       const view = document.getElementById('view');
       if (ae && view && view.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
       UI.render();
     });
+
+    // v1.10.0 (개선2) — 저장 공간 회수(iOS) 위험을 줄이기 위해 영구 저장을 1회 요청한다.
+    // 권한이 없거나 실패해도 조용히 넘어가고, 다시 요청하지 않는다.
+    try {
+      if (navigator.storage && navigator.storage.persisted && navigator.storage.persist) {
+        navigator.storage.persisted().then((ok) => {
+          if (!ok) navigator.storage.persist().catch(() => {});
+        }).catch(() => {});
+      }
+    } catch (e) { /* 지원하지 않는 브라우저 */ }
 
     // 가족 코드 동기화 — 저장소가 준비된 뒤 시작한다(설정은 기기 로컬).
     if (window.Sync) {

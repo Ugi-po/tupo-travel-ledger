@@ -531,7 +531,8 @@
     }
     if (field !== '' || row.length) { row.push(field); rows.push(row); }
     // 완전 빈 행 제거
-    return rows.filter((r) => r.some((c) => String(c).trim() !== ''));
+    return rows.filter((r) => r.some((c) => String(c).trim() !== ''))
+      .map((r) => r.map(csvUnescape));
   }
 
   function readCsv(arrayBuffer) {
@@ -539,12 +540,27 @@
   }
 
   let csvBom = true;
+  // v1.10.0 (개선4) — CSV 수식 인젝션: 엑셀에서 =, +, -, @, 탭, CR로 시작하는 '문자열'은 수식으로 실행된다.
+  // 문자열 셀만 앞에 '를 붙이고, 숫자 셀(음수 금액 포함)은 절대 바꾸지 않는다.
+  const CSV_RISKY = /^[=+\-@\t\r]/;
+
+  function csvCell(c) {
+    if (typeof c === 'number') return String(c);
+    let s = c === null || c === undefined ? '' : String(c);
+    if (CSV_RISKY.test(s)) s = "'" + s;
+    if (/[",\r\n\t]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  /** 재가져오기 — 수식 무력화로 붙인 선행 '를 원래 값으로 돌린다. */
+  function csvUnescape(v) {
+    const s = v === null || v === undefined ? '' : String(v);
+    if (s.length > 1 && s.charAt(0) === "'" && CSV_RISKY.test(s.slice(1))) return s.slice(1);
+    return s;
+  }
+
   function buildCsv(rows) {
-    const lines = rows.map((r) => r.map((c) => {
-      const s = c === null || c === undefined ? '' : String(c);
-      if (/[",\r\n\t]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
-      return s;
-    }).join(','));
+    const lines = rows.map((r) => r.map(csvCell).join(','));
     const text = (csvBom ? '\uFEFF' : '') + lines.join('\r\n') + '\r\n';
     return new Blob([text], { type: 'text/csv;charset=utf-8' });
   }
@@ -581,6 +597,7 @@
 
   global.Spreadsheet = {
     buildXlsx, readXlsx, readSpreadsheet, readCsv, parseCsvText, buildCsv, decodeText,
+    csvCell, csvUnescape,
     colName, colIndex, crc32, zipStore
   };
 })(window);

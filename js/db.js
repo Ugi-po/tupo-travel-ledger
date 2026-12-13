@@ -56,11 +56,20 @@
       };
       req.onsuccess = () => {
         const db = req.result;
-        db.onversionchange = () => { try { db.close(); } catch (e) {} };
+        db.onversionchange = () => {
+          try { db.close(); } catch (e) {}
+          // v1.10.0 (개선11) — 닫힌 DB를 계속 재사용하지 않도록 다음 호출이 다시 열게 한다.
+          dbPromise = null;
+        };
         resolve(db);
       };
-      req.onerror = () => reject(req.error || new Error('IndexedDB를 열 수 없습니다.'));
-      req.onblocked = () => reject(new Error('다른 탭에서 DB를 사용 중입니다. 앱을 다시 열어 주세요.'));
+      const fail = (err) => {
+        // v1.10.0 (개선11) — 실패한 Promise를 붙들고 있으면 새로고침 전까지 모든 저장이 실패한다.
+        dbPromise = null;
+        reject(err);
+      };
+      req.onerror = () => fail(req.error || new Error('IndexedDB를 열 수 없습니다.'));
+      req.onblocked = () => fail(new Error('다른 탭에서 DB를 사용 중입니다. 앱을 다시 열어 주세요.'));
     });
     return dbPromise;
   }

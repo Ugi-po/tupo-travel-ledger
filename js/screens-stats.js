@@ -78,15 +78,15 @@
       '<div class="help">빅포 + 소포 + 공동 비용 = 여행 중 지출 ' + U.fmtKrw(s.tripKrw) + ' · 사전 결제는 여행 전체 총지출에만 포함됩니다. 주체를 누르면 그 지출만 모아 봅니다.</div>' +
       '</div></div>';
 
-    /* 3. 날짜별 추이 */
+    /* 3. 날짜별 추이 — v1.10.0 (B1) 막대는 datesTrip(사전 결제 제외 = 여행 중 지출) 기준 */
     const dateMap = {};
-    s.dates.forEach((d) => { dateMap[d.date] = d; });
+    (s.datesTrip || []).forEach((d) => { dateMap[d.date] = d; });
     const days = [];
     for (let i = 0; i < s.tripDays; i++) {
       const d = U.addDays(t.startDate, i);
       days.push({ date: d, krw: dateMap[d] ? dateMap[d].krw : 0, count: dateMap[d] ? dateMap[d].count : 0 });
     }
-    const outside = s.dates.filter((d) => d.date < t.startDate || d.date > t.endDate);
+    const outside = (s.datesTrip || []).filter((d) => d.date < t.startDate || d.date > t.endDate);
     const maxDay = Math.max.apply(null, days.map((d) => d.krw).concat(outside.map((d) => d.krw)).concat([1]));
     const dateCard = '<div class="section"><div class="section-head"><h2>날짜별 추이</h2><span class="sub">원화 확정 기준</span></div>' +
       '<div class="card pad"><div class="scroll-x"><div class="day-chart" style="min-width:' + Math.max(260, days.length * 34) + 'px">' +
@@ -95,8 +95,9 @@
         return '<div class="dc ' + (d.krw ? '' : 'zero') + '" title="' + d.date + ' ' + U.fmtKrw(d.krw) + '">' +
           '<div class="bar" style="height:' + h + '%"></div><div class="lbl">' + U.monthDay(d.date) + '</div></div>';
       }).join('') + '</div></div>' +
-      (outside.length ? '<div class="help">여행 기간 밖 기록(사전 준비): ' + outside.map((d) => U.monthDay(d.date) + ' ' + U.fmtKrw(d.krw)).join(' · ') + '</div>' : '') +
-      '<div class="help">막대는 여행 중 지출 기준입니다.</div>' +
+      (outside.length ? '<div class="help">여행 기간 밖(여행 전 지출): ' + outside.map((d) => U.monthDay(d.date) + ' ' + U.fmtKrw(d.krw) +
+        (d.preKrw ? ' (사전 결제 ' + U.fmtKrw(d.preKrw) + '은 제외)' : '')).join(' · ') + '</div>' : '') +
+      '<div class="help">막대는 여행 중 지출(사전 결제 제외) 기준입니다.</div>' +
       '</div></div>';
 
     /* 4. 카드별 / 통화별 */

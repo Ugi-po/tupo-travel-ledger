@@ -2,7 +2,17 @@
 (function () {
   'use strict';
 
-  let draft = null; // {travelId, expenseId, values}
+  let draft = null; // {travelId, expenseId, at, values} — 메모리 전용(새로고침하면 사라짐)
+  // v1.10.0 (B2) — 반쯤 쓴 임시 초안은 10분이 지나면 조용히 버린다.
+  const DRAFT_TTL_MS = 10 * 60 * 1000;
+
+  function draftAlive() {
+    return !!(draft && draft.at && (Date.now() - draft.at) < DRAFT_TTL_MS);
+  }
+
+  function dropExpiredDraft() {
+    if (draft && !draftAlive()) draft = null;
+  }
 
   function guessCurrency(country) {
     return U.guessCurrency(country);
@@ -51,6 +61,7 @@
     if (!t) return null;
     // 복제로 만든 임시값이 일반 등록 화면까지 따라오지 않게 정리한다.
     if (draft && draft.dupSourceId) draft = null;
+    dropExpiredDraft();
     return formScreen(t, null);
   });
 
@@ -91,7 +102,7 @@
     if (!e || e.travelId !== t.id) {
       return { title: '지출 복제', html: '<div class="info-box danger">' + UI.icon('alert') + '<div>복제할 지출을 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.</div></div>', backTo: '#/travel/' + t.id + '/expenses', tab: 'expenses' };
     }
-    draft = { travelId: t.id, expenseId: null, values: duplicateValues(t, e), dupSourceId: e.id };
+    draft = { travelId: t.id, expenseId: null, at: Date.now(), values: duplicateValues(t, e), dupSourceId: e.id };
     return formScreen(t, null, { duplicateOf: e });
   });
 
@@ -122,7 +133,9 @@
     const freqCards = Store.frequentCards(t.id, 4);
     const cards = freqCards.concat(Store.sortedCards().filter((c) => !freqCards.some((f) => f.id === c.id)));
     const frequent = Store.frequentCategories(t.id, 5).map((c) => c.id);
+    dropExpiredDraft();
     const d = (draft && draft.travelId === t.id && draft.expenseId === (e ? e.id : null)) ? draft.values : null;
+    const draftAgeMin = d ? Math.max(1, Math.floor((Date.now() - (draft.at || Date.now())) / 60000)) : 0;
 
     const lastCard = Store.setting('lastCardId', null);
     let defCardId = null;
@@ -156,6 +169,12 @@
       '<option value="' + c.code + '"' + (values.currency === c.code ? ' selected' : '') + '>' + c.code + ' · ' + c.name + ' (' + c.symbol + ')</option>').join('');
 
     let html = '<form id="expense-form" autocomplete="off" novalidate>';
+    if (d) {
+      // v1.10.0 (B2) — 복원한 초안임을 알리고, 원하면 한 번에 지울 수 있게 한다.
+      html += '<div class="info-box" id="ef-draft-note" style="margin-bottom:12px"><span class="ii">' + UI.icon('restore') + '</span>' +
+        '<div>작성 중이던 내용을 불러왔습니다 · ' + draftAgeMin + '분 전 <button type="button" class="link-btn" id="ef-draft-clear">지우기</button>' +
+        '<div class="help" style="margin-top:4px">10분이 지나면 자동으로 버려집니다. 저장하지 않고 앱을 닫으면 초안은 남지 않습니다.</div></div></div>';
+    }
     if (isDup) {
       html += '<div class="info-box" style="margin-bottom:12px"><span class="ii">' + UI.icon('restore') + '</span><div><b>‘' + U.esc(dupOf.title) + '’</b>에서 복제했습니다. 원화 확정 금액은 비워 두었으니 필요하면 입력하세요.</div></div>';
     }
@@ -247,6 +266,9 @@
     const memoEl = el.querySelector('#ef-memo');
     const payerHelp = el.querySelector('#ef-payer-help');
     const saveBtn = el.querySelector('#ef-save');
+
+    const draftClear = el.querySelector('#ef-draft-clear');
+    if (draftClear) draftClear.onclick = () => { draft = null; UI.render(); };
 
     let payer = e ? e.payer : Store.setting('lastPayer', '빅포');
 
@@ -377,8 +399,9 @@
           const created = await Store.addCard(v);
           // 폼을 다시 그려 새 카드를 칩에 즉시 반영하고 선택한다 (입력값은 draft로 복원)
           if (!draft || draft.travelId !== t.id || draft.expenseId !== (e ? e.id : null)) {
-            draft = { travelId: t.id, expenseId: e ? e.id : null, values: collect() };
+            draft = { travelId: t.id, expenseId: e ? e.id : null, at: Date.now(), values: collect() };
           }
+          draft.at = Date.now();
           draft.values.paymentMethod = 'card';
           draft.values.cardId = created.id;
           UI.toast('카드를 추가하고 선택했어요.', 'ok');
@@ -404,7 +427,7 @@
       };
     }
     function capture() {
-      draft = { travelId: t.id, expenseId: e ? e.id : null, values: collect() };
+      draft = { travelId: t.id, expenseId: e ? e.id : null, at: Date.now(), values: collect() };
     }
     function clearDraft() { draft = null; }
 

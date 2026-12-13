@@ -79,8 +79,14 @@
 
   function onChange(fn) { changeListener = fn; }
 
+  function restoringNow() {
+    return !!(global.Sync && global.Sync.state && global.Sync.state.restoring);
+  }
+
   function noteChange() {
     if (suppressAuto > 0) return;
+    // v1.10.0 (R1) — 복원 절차가 도는 동안에는 자동 백업을 시도하지 않는다(절차 중간 상태를 백업하지 않도록).
+    if (restoringNow()) return;
     clearTimeout(autoTimer);
     autoTimer = setTimeout(() => {
       autoBackup('change').catch(() => {});
@@ -319,13 +325,15 @@
   }
 
   /**
-   * 일자별 묶음 — 사전 준비(여행 시작 전) / 1일차 · 2일차 …
-   * 그룹은 사전 준비 → 최근 일차 순, 그룹 안은 입력한 순서.
+   * 일자별 묶음 — 여행 전 지출(여행 시작 전, 결제 주체 무관) / 1일차 · 2일차 …
+   * 그룹은 여행 전 지출 → 최근 일차 순, 그룹 안은 입력한 순서.
+   * v1.10.0 (B1) — 날짜 기준 묶음은 「여행 전 지출」로 부른다. 금액의 유일 기준은 결제 주체 `사전 결제`이고,
+   * 이 묶음은 여행 전에 쓴 지출 전체(사전 결제 포함)라 여행 중 지출에도 들어간다(화면에 1줄 안내).
    */
   function groupByDay(travelId, list) {
     const t = travel(travelId);
     const src = list ? list : expensesOf(travelId);
-    const prep = { key: 'prep', type: 'prep', dayIndex: 0, date: '', label: '사전 준비', items: [], krw: 0, count: 0 };
+    const prep = { key: 'prep', type: 'prep', dayIndex: 0, date: '', label: '여행 전 지출', items: [], krw: 0, count: 0 };
     const map = {};
     src.forEach((e) => {
       const idx = t ? dayIndexOf(t, e.date) : 1;
@@ -521,14 +529,42 @@
     touch();
   }
 
+  /**
+   * 휴지통 비우기. v1.10.0 (R3 파기 ②) — 삭제 지출을 지우는 것에 더해,
+   * 동기화 충돌 후보(savedPayload)가 달린 tombstone의 후보 내용만 지운다(tombstone 자체는 유지 — 지우면 다음 pull에서 되살아날 수 있음).
+   */
   async function emptyTrash(travelId) {
     const targets = state.expenses.filter((e) => e.deleted && (!travelId || e.travelId === travelId));
     const at = U.nowISO();
     await DB.write('expenses', (tx, s) => { targets.forEach((e) => s.expenses.delete(e.id)); });
+    const tombs = ((await DB.getAll('sync_tombstones')) || []).filter((t) => t && t.savedPayload);
+    if (tombs.length) {
+      await DB.write('sync_tombstones', (tx, s) => {
+        tombs.forEach((t) => {
+          const next = Object.assign({}, t);
+          delete next.savedPayload;
+          s.sync_tombstones.put(next);
+        });
+      });
+    }
     await reload();
     for (const e of targets) await syncDelete('expense', e.id, at);
     touch();
     return targets.length;
+  }
+
+  /* ---------------- 동기화 충돌 후보 (R3) ---------------- */
+  /** 삭제가 이겨서 버려진 수정 내용을 1건씩 보관한 tombstone 목록 */
+  async function conflictCandidates() {
+    const list = (await DB.getAll('sync_tombstones')) || [];
+    return list
+      .filter((t) => t && t.savedPayload && t.savedPayload.__deleted !== true)
+      .map((t) => ({ key: t.key, itemType: t.itemType, itemId: t.itemId, at: t.at, savedPayload: t.savedPayload }))
+      .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  }
+
+  async function conflictCount() {
+    try { return (await conflictCandidates()).length; } catch (e) { return 0; }
   }
 
   /* ---------------- 집계 ---------------- */
@@ -563,6 +599,23 @@
       dates[e.date].krw += krwOf(e);
       dates[e.date].count++;
       dates[e.date].local[e.currency] = (dates[e.date].local[e.currency] || 0) + (Number(e.localAmount) || 0);
+    });
+
+    // v1.10.0 (B1) — 날짜별 금액은 결제 주체가 `사전 결제`인 건을 뺀 합(datesTrip)을 쓴다.
+    // dates(전 주체)는 다른 용도로 그대로 남긴다. preKrw·preCount는 같은 날짜의 사전 결제 합(안내용).
+    const datesTrip = {};
+    active.forEach((e) => {
+      const key = e.date;
+      if (!datesTrip[key]) datesTrip[key] = { date: key, krw: 0, count: 0, local: {}, preKrw: 0, preCount: 0 };
+      const row = datesTrip[key];
+      if (e.payer === '사전 결제') {
+        row.preKrw += krwOf(e);
+        row.preCount += 1;
+        return;
+      }
+      row.krw += krwOf(e);
+      row.count += 1;
+      row.local[e.currency] = (row.local[e.currency] || 0) + (Number(e.localAmount) || 0);
     });
 
     const cards = {};
@@ -610,6 +663,7 @@
       byPayer: byPayer,
       categories: Object.values(categories).sort((a, b) => b.krw - a.krw),
       dates: Object.values(dates).sort((a, b) => String(a.date).localeCompare(String(b.date))),
+      datesTrip: Object.values(datesTrip).sort((a, b) => String(a.date).localeCompare(String(b.date))),
       cards: Object.values(cards).sort((a, b) => b.krw - a.krw),
       currencies: Object.values(currencies).sort((a, b) => b.total - a.total),
       unconfirmed: unconfirmed.sort((a, b) => (String(b.date) + b.time).localeCompare(String(a.date) + a.time)),
@@ -712,7 +766,7 @@
     rows.push({ type: 'header', cells: ['항목', '금액(원)', '비중', '건수'] });
     rows.push(['총 지출', { v: s.totalKrw, s: 'total' }, { v: 1, s: 'pct' }, s.expenseCount]);
     rows.push(['여행 중 지출', { v: s.tripKrw, s: 'num' }, { v: pctOf(s.tripKrw), s: 'pct' }, tripCount]);
-    rows.push(['사전 준비(사전 결제)', { v: s.preKrw, s: 'num' }, { v: pctOf(s.preKrw), s: 'pct' }, s.preExpenseCount]);
+    rows.push(['사전 결제', { v: s.preKrw, s: 'num' }, { v: pctOf(s.preKrw), s: 'pct' }, s.preExpenseCount]);
     rows.push(['1일 평균 (여행 중 지출 ÷ ' + s.tripDays + '일)', { v: Math.round(s.dailyAvg), s: 'num' }]);
     rows.push(['1일 평균 (전체 총지출 ÷ ' + s.tripDays + '일)', { v: Math.round(s.dailyAvgAll), s: 'num' }]);
     rows.push([{ v: '원화 미확정', s: 'label' }, { v: s.unconfirmedCount + '건', s: 'muted' }, { v: '합계에서 제외', s: 'muted' }]);
@@ -764,6 +818,23 @@
   }
 
   /* ---------------- 백업 ---------------- */
+  /**
+   * v1.10.0 (R6) — 백업에 담아도 되는 기기 설정(허용 목록).
+   * `key`·`sync`(가족 코드 = 서버 방 이름)·`backup`·`lastManualBackup`은 절대 담지 않는다.
+   * 백업 파일이 다른 기기로 돌아다녀도 그 기기의 가족 코드가 바뀌지 않게 하기 위함이다.
+   */
+  const BACKUP_SETTINGS_FIELDS = ['theme', 'lastPayer', 'lastCurrency', 'lastPaymentMethod', 'lastTravelId',
+    'lastDate', 'lastTime', 'lastCardId', 'lastUsedCategoryByTravel'];
+
+  function backupSettings() {
+    const src = state.settings || {};
+    const out = {};
+    BACKUP_SETTINGS_FIELDS.forEach((f) => {
+      if (src[f] !== undefined && src[f] !== null) out[f] = src[f];
+    });
+    return out;
+  }
+
   function backupPayload() {
     return {
       app: 'tupo-travel-ledger',
@@ -781,7 +852,7 @@
       expenses: state.expenses.map((e) => Object.assign({}, e)),
       cards: state.cards.map((c) => Object.assign({}, c)),
       categories: state.categories.map((c) => Object.assign({}, c)),
-      settings: Object.assign({}, state.settings)
+      settings: backupSettings()
     };
   }
 
@@ -835,6 +906,7 @@
   async function autoBackup(reason) {
     const last = state.settings.backup;
     if (backupInFlight) return last;
+    if (restoringNow()) return last;
     backupInFlight = true;
     try {
       const rec = await createBackup('auto');
@@ -875,6 +947,10 @@
     return { ok: errors.length === 0, errors: errors.slice(0, 12) };
   }
 
+  /**
+   * 백업 복원. v1.10.0 (R6) — 설정은 허용 목록 필드만 덮어쓰고, 가족 코드(sync)·백업 상태는 이 기기 값을 유지한다.
+   * 복원 자체는 데이터만 바꾼다(동기화 처리·모드 선택은 호출자가 Sync로 진행).
+   */
   async function restoreFromPayload(obj) {
     const v = validateBackup(obj);
     if (!v.ok) {
@@ -884,7 +960,18 @@
     }
     // 복원 전 현재 데이터 자동 백업
     try { await createBackup('pre-restore'); } catch (e) { /* 공간 부족 등은 복원을 막지 않음 */ }
-    const settings = Object.assign(defaultSettings(), obj.settings || {}, { key: APP_SETTINGS_KEY });
+    const cur = state.settings || defaultSettings();
+    const hasSettings = !!(obj.settings && typeof obj.settings === 'object');
+    const settings = Object.assign(defaultSettings(), cur, { key: APP_SETTINGS_KEY });
+    if (hasSettings) {
+      BACKUP_SETTINGS_FIELDS.forEach((f) => {
+        if (obj.settings[f] !== undefined) settings[f] = obj.settings[f];
+      });
+    }
+    // 이 기기의 가족 코드·동기화 상태·백업 기록은 그대로 둔다.
+    settings.sync = cur.sync || null;
+    settings.backup = cur.backup || null;
+    settings.lastManualBackup = cur.lastManualBackup || null;
     await DB.write(['travels', 'expenses', 'cards', 'categories', 'settings'], (tx, s) => {
       s.travels.clear(); s.expenses.clear(); s.cards.clear(); s.categories.clear();
       obj.travels.forEach((t) => s.travels.put(t));
@@ -894,15 +981,13 @@
       s.settings.put(settings);
     });
     await reload();
-    if (global.Sync && global.Sync.resetLocalSnapshot) {
-      try { await global.Sync.resetLocalSnapshot(); } catch (e) { /* noop */ }
-    }
     touch();
     return {
       travels: obj.travels.length,
       expenses: obj.expenses.length,
       cards: obj.cards.length,
-      categories: obj.categories.length
+      categories: obj.categories.length,
+      settingsKept: !hasSettings
     };
   }
 
@@ -1018,6 +1103,7 @@
     dayIndexOf, groupByDay,
     summary, globalStats, krwOf, frequentCategories, frequentCards,
     exportRows, summaryRows, exportSheets, templateRows, backupPayload, validateBackup, createBackup, autoBackup,
-    restoreFromPayload, importExpenses, buildSnapshot, diffHistory, displayValue
+    restoreFromPayload, importExpenses, buildSnapshot, diffHistory, displayValue,
+    BACKUP_SETTINGS_FIELDS, backupSettings, conflictCandidates, conflictCount
   };
 })(window);
