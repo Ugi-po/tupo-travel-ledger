@@ -201,9 +201,9 @@
 
       '<div class="form-section"><label class="form-label" for="ef-local">금액 <span class="req">필수</span></label>' +
       '<div class="input-group"><select class="select" id="ef-currency">' + currencies + '</select>' +
-      '<input class="input money" id="ef-local" type="text" inputmode="decimal" placeholder="0" value="' + U.esc(values.localAmount) + '"></div>' +
+      '<input class="input money" id="ef-local" type="text" inputmode="decimal" placeholder="0" value="' + U.esc(U.moneyText(values.localAmount)) + '"></div>' +
       '<div class="field mt12"><label class="form-label" for="ef-krw">원화 금액 <span class="opt">선택 · 나중에 입력 가능</span></label>' +
-      '<input class="input money" id="ef-krw" type="text" inputmode="decimal" placeholder="예: 17200" value="' + U.esc(values.krwAmount) + '">' +
+      '<input class="input money" id="ef-krw" type="text" inputmode="decimal" placeholder="예: 17,200" value="' + U.esc(U.moneyText(values.krwAmount)) + '">' +
       '<div class="fx-est" id="ef-est" aria-live="polite" hidden>' +
       '<div class="fx-est-main"><span class="fx-est-lab">예상 약</span> <b class="fx-est-val" id="ef-est-val">—</b> <span class="fx-est-note">(기준 환율 참고)</span></div>' +
       '<button type="button" class="btn sm ghost fx-est-btn" id="ef-est-fill">예상 금액 채우기</button>' +
@@ -338,12 +338,13 @@
       }
       updateEstimate();
     });
-    localEl.addEventListener('input', () => {
-      if (currencyEl.value === 'KRW') krwEl.value = localEl.value;
+    // v1.10.2 — 금액 칸에 1,000단위 쉼표를 입력하는 동안 바로 넣는다(커서는 제자리).
+    U.bindMoneyInput(localEl, (next) => {
+      if (currencyEl.value === 'KRW') krwEl.value = next;
       updateEstimate();
     });
-    krwEl.addEventListener('input', () => {
-      if (currencyEl.value === 'KRW') localEl.value = krwEl.value;
+    U.bindMoneyInput(krwEl, (next) => {
+      if (currencyEl.value === 'KRW') localEl.value = next;
       updateEstimate();
     });
 
@@ -436,7 +437,7 @@
       estFill.onclick = () => {
         const est = estimateNow();
         if (est === null) return;
-        krwEl.value = String(est);
+        krwEl.value = U.moneyText(est);
         updateEstimate();
         capture();
         UI.toast('예상 금액을 원화 칸에 넣었어요. 저장하면 확정됩니다.', 'ok');

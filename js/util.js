@@ -249,6 +249,61 @@
     return parts.join('.');
   }
 
+  /**
+   * v1.10.2 — 금액 입력칸용 1,000단위 쉼표.
+   * 정수부만 3자리마다 쉼표를 넣고, 소수점·소수부·맨 앞 '-'는 그대로 둔다.
+   * 입력 도중의 "1234." · "1234.0" · ".5"도 깨지지 않게 살린다.
+   * 저장·계산은 U.num()이 쉼표를 지우고 읽으므로 값 자체는 그대로 쓸 수 있다.
+   */
+  function moneyText(v) {
+    if (v === null || v === undefined) return '';
+    let s = String(v).replace(/[^\d.,\-]/g, '');
+    const neg = s.charAt(0) === '-';
+    s = s.replace(/-/g, '');
+    const dot = s.indexOf('.');
+    let intPart = dot >= 0 ? s.slice(0, dot) : s;
+    const fracPart = dot >= 0 ? s.slice(dot + 1).replace(/\./g, '') : null;
+    intPart = intPart.replace(/,/g, '').replace(/^0+(?=\d)/, '');
+    let out = (neg ? '-' : '') + intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (fracPart !== null) out += '.' + fracPart;
+    return out;
+  }
+
+  /** 쉼표를 뺀 글자 수(significant)를 기준으로 서식이 바뀐 문자열의 커서 위치를 찾는다 */
+  function caretFor(text, significant) {
+    if (!significant || significant <= 0) return 0;
+    let seen = 0;
+    for (let i = 0; i < text.length; i++) {
+      if (text.charAt(i) !== ',') seen++;
+      if (seen >= significant) return i + 1;
+    }
+    return text.length;
+  }
+
+  /**
+   * v1.10.2 — 입력칸에 1,000단위 쉼표를 실시간으로 넣는다.
+   * 지금 값은 즉시 서식하고, input마다 서식한 뒤 커서는 '쉼표를 뺀 글자 수' 기준으로 되돌려
+   * 중간 수정·지우기에서 커서가 맨 뒤로 튀지 않는다. onChange에는 서식된 값을 넘긴다.
+   */
+  function bindMoneyInput(el, onChange) {
+    if (!el) return null;
+    el.value = moneyText(el.value);
+    el.addEventListener('input', function () {
+      const raw = el.value;
+      const caret = el.selectionStart;
+      const before = (caret === null || caret === undefined) ? raw.length : caret;
+      const significant = raw.slice(0, before).replace(/,/g, '').length;
+      const next = moneyText(raw);
+      if (next !== raw) {
+        el.value = next;
+        const pos = caretFor(next, significant);
+        try { el.setSelectionRange(pos, pos); } catch (e) {}
+      }
+      if (onChange) onChange(next);
+    });
+    return el;
+  }
+
   function fmtNumber(n, decimals) {
     if (n === null || n === undefined || n === '' || isNaN(Number(n))) return '—';
     const d = decimals === undefined ? 0 : decimals;
@@ -372,7 +427,7 @@
     catStyle, pad2, toISODate, todayISO, nowHHmm, nowISO, parseISODate,
     fmtDateShort, fmtDateLong, fmtDayLong, weekdayOf, fmtDateTime, daysInclusive, addDays,
     currencyInfo, guessCurrency, fxUnitOf, fxKrwForUnit, isoFromDateText, fetchKrwRate,
-    fmtNumber, fmtLocal, fmtKrw, fmtKrwPlain, groupThousands,
+    fmtNumber, fmtLocal, fmtKrw, fmtKrwPlain, groupThousands, moneyText, caretFor, bindMoneyInput,
     uid, esc, num, round2, debounce, clone, downloadBlob, safeFileName,
     readFileAsArrayBuffer, readFileAsText, normalizeHeader, sum, monthDay
   };

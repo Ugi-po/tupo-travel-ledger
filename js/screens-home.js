@@ -103,7 +103,7 @@
       }
     }
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.10.1 · ' + (window.Sync && Sync.restoredInfo && Sync.restoredInfo() ? '동기화 꺼짐(복원됨)' : window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.10.2 · ' + (window.Sync && Sync.restoredInfo && Sync.restoredInfo() ? '동기화 꺼짐(복원됨)' : window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',
