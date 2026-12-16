@@ -23,10 +23,12 @@
     html += '<div class="section" style="margin-top:0"><div class="section-head"><h2>여행 관리</h2></div><div class="menu-grid">' +
       (t ?
         '<a class="menu-tile" href="#/travel/' + t.id + '/categories"><span class="mi">' + UI.icon('tag') + '</span><span class="mt">카테고리 관리</span><span class="ms">' + Store.categoriesOf(t.id).length + '개 · 순서 변경</span></a>' +
-        '<a class="menu-tile warn" href="#/travel/' + t.id + '/unconfirmed"><span class="mi">' + UI.icon('cash') + '</span><span class="mt">원화 미확정</span><span class="ms">' + Store.summary(t.id).unconfirmedCount + '건</span></a>'
+        '<a class="menu-tile warn" href="#/travel/' + t.id + '/unconfirmed"><span class="mi">' + UI.icon('cash') + '</span><span class="mt">원화 미확정</span><span class="ms">' + Store.summary(t.id).unconfirmedCount + '건</span>' +
+        UI.badge(Store.summary(t.id).unconfirmedCount, { label: '원화 미확정 ' + Store.summary(t.id).unconfirmedCount + '건' }) + '</a>'
         : '<a class="menu-tile" href="#/travel/new" style="grid-column:1/-1"><span class="mi">' + UI.icon('plus') + '</span><span class="mt">여행 만들기</span><span class="ms">먼저 여행을 만들어 주세요 · 카테고리와 원화 미확정은 여행을 만든 뒤에 쓸 수 있어요</span></a>') +
       '<a class="menu-tile" href="#/cards"><span class="mi">' + UI.icon('card') + '</span><span class="mt">카드 관리</span><span class="ms">' + g.cardCount + '개 등록됨</span></a>' +
-      '<a class="menu-tile" href="#/trash"><span class="mi">' + UI.icon('trash') + '</span><span class="mt">휴지통</span><span class="ms">' + g.trashCount + '건 · 복구 가능</span></a>' +
+      '<a class="menu-tile" href="#/trash"><span class="mi">' + UI.icon('trash') + '</span><span class="mt">휴지통</span><span class="ms">' + g.trashCount + '건 · 복구 가능</span>' +
+      UI.badge(g.trashCount, { cls: 'tile-badge danger', label: '휴지통 ' + g.trashCount + '건' }) + '</a>' +
       '</div></div>';
 
     const syncInfo = window.Sync ? Sync.statusInfo() : null;
@@ -42,7 +44,7 @@
       '<a class="menu-tile" href="#/guide"><span class="mi">' + UI.icon('home') + '</span><span class="mt">설치 안내</span><span class="ms">홈 화면에 추가하기</span></a>' +
       '</div></div>';
 
-    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.10.2 (PWA)</span></div>' +
+    html += '<div class="section"><div class="section-head"><h2>앱 정보</h2></div><div class="card"><div class="kv" style="padding:13px 15px"><span class="k">버전</span><span class="v">1.10.3 (PWA)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">저장 위치</span><span class="v">IndexedDB · 연결 시 Supabase</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">서버 · 로그인</span><span class="v">가족 코드(선택)</span></div>' +
       '<div class="kv" style="padding:13px 15px"><span class="k">오프라인</span><span class="v">' + (navigator.onLine ? '온라인' : '오프라인에서도 동작') + '</span></div></div>' +
@@ -273,27 +275,36 @@
         targets.push({ id: inp.getAttribute('data-krw'), krw: n });
       });
       if (bad.length) {
-        UI.toast('0 이상의 원화 금액만 확정할 수 있어요.', 'err');
-        try { bad[0].focus(); } catch (e) {}
+        UI.invalid(bad[0], '0 이상의 원화 금액만 확정할 수 있어요.');
         return;
       }
       if (!targets.length) return;
-      btn.disabled = true;
-      btn.textContent = '확정 중…';
+      const h = UI.busy(btn, { label: '확정 중…' });
+      if (!h) return;
       let done = 0;
       let failed = 0;
-      for (let i = 0; i < targets.length; i++) {
-        const e = Store.expense(targets[i].id);
-        if (!e) { failed++; continue; }
-        try {
-          await Store.saveExpense(Object.assign({}, e, { krwAmount: targets[i].krw, krwConfirmed: true }), e.id);
-          done++;
-        } catch (err) { failed++; }
+      // 저장하는 동안 화면이 다시 그려져 로딩·체크 표시가 사라지지 않게 잠시 미룬다.
+      UI.holdRender(true);
+      try {
+        for (let i = 0; i < targets.length; i++) {
+          const e = Store.expense(targets[i].id);
+          if (!e) { failed++; continue; }
+          try {
+            await Store.saveExpense(Object.assign({}, e, { krwAmount: targets[i].krw, krwConfirmed: true }), e.id);
+            done++;
+          } catch (err) { failed++; }
+        }
+      } finally {
+        // 체크(“N건 확정”)를 보여 준 뒤에 화면을 새로 그린다. 잠금은 반드시 풀어 준다.
+        setTimeout(() => { UI.holdRender(false); UI.render(); }, done ? 520 : 140);
       }
-      // 저장 때마다 화면이 다시 그려질 수 있으므로 결과는 토스트로 알리고 한 번 더 맞춘다.
-      if (done) UI.toast(done + '건을 원화 확정했어요.' + (failed ? ' ' + failed + '건은 저장하지 못했어요.' : ''), 'ok');
-      else UI.toast('확정하지 못했어요. 잠시 후 다시 시도해 주세요.', 'err');
-      UI.render();
+      if (done) {
+        h.done(done + '건 확정');
+        UI.toast(done + '건을 원화 확정했어요.' + (failed ? ' ' + failed + '건은 저장하지 못했어요.' : ''), 'ok');
+      } else {
+        h.fail();
+        UI.toast('확정하지 못했어요. 잠시 후 다시 시도해 주세요.', 'err');
+      }
     }
 
     inputs.forEach((inp) => {
@@ -644,15 +655,19 @@
       mount: function (el) {
         const file = el.querySelector('#bk-file');
         el.querySelector('#bk-download').onclick = async () => {
+          const h = UI.busy(el.querySelector('#bk-download'), { label: '백업 중…' });
+          if (!h) return;
           try {
             const payload = Store.backupPayload();
             const json = JSON.stringify(payload, null, 2);
             const stamp = U.todayISO().replace(/-/g, '') + '_' + U.nowHHmm().replace(':', '');
             U.downloadBlob(new Blob([json], { type: 'application/json' }), '투포여행가계부_백업_' + stamp + '.json');
             await Store.saveSettings({ lastManualBackup: { at: U.nowISO(), status: 'success', size: json.length } });
+            h.done('백업 완료');
             UI.toast('백업 파일을 저장했어요.', 'ok');
-            UI.render();
+            setTimeout(() => UI.render(), 620);
           } catch (e) {
+            h.fail();
             await Store.saveSettings({ lastManualBackup: { at: U.nowISO(), status: 'fail', error: e.message } });
             UI.toast('백업 실패: ' + e.message, 'err');
           }
@@ -798,6 +813,7 @@
         const copyBtn = el.querySelector('[data-act="copy"]');
         if (copyBtn) copyBtn.onclick = async () => {
           const ok = await copyText(Sync.state.roomKey || '');
+          if (ok) UI.doneFlash(copyBtn, { ms: 1000 });
           UI.toast(ok ? '가족 코드를 복사했어요.' : '복사하지 못했습니다. 코드를 길게 눌러 선택해 주세요.', ok ? 'ok' : 'err');
         };
 
@@ -811,13 +827,15 @@
             confirmText: '만들고 연결'
           });
           if (!ok) return;
-          createBtn.disabled = true;
+          const hCreate = UI.busy(createBtn, { label: '만드는 중…' });
+          if (!hCreate) return;
           try {
             await Sync.connect(code);
+            hCreate.done('연결됨');
             UI.toast('가족 코드를 만들었어요. 다른 기기에서 이 코드를 입력하세요.', 'ok');
-            await UI.render();
+            setTimeout(() => UI.render(), 620);
           } catch (e) {
-            createBtn.disabled = false;
+            hCreate.fail();
             UI.toast(e.message || String(e), 'err');
           }
         };
@@ -840,21 +858,23 @@
             });
             if (!ok) return;
           }
-          connectBtn.disabled = true;
+          const hConn = UI.busy(connectBtn, { label: '연결 중…' });
+          if (!hConn) return;
           try {
             // v1.10.0 (R1) — 복원 뒤 다시 켜는 경우 병합/덮어쓰기를 고르게 한다(기본 병합).
             let reconnectMode = 'merge';
             const rest = Sync.restoredInfo ? Sync.restoredInfo() : null;
             if (rest) {
               const picked = await reconnectModeSheet(code);
-              if (!picked) { connectBtn.disabled = false; return; }
+              if (!picked) { hConn.stop(); return; }
               reconnectMode = picked;
             }
             await Sync.connect(code, { reconnectMode: reconnectMode });
+            hConn.done('연결됨');
             UI.toast(reconnectMode === 'overwrite' ? '이 기기 기록으로 다시 연결했어요.' : '가족 코드에 연결했어요.', 'ok');
-            await UI.render();
+            setTimeout(() => UI.render(), 620);
           } catch (e) {
-            connectBtn.disabled = false;
+            hConn.fail();
             UI.toast(e.message || String(e), 'err');
             await UI.render();
           }
@@ -863,13 +883,22 @@
         const nowBtn = el.querySelector('[data-act="sync-now"]');
         if (nowBtn) nowBtn.onclick = async () => {
           if (!navigator.onLine) { UI.toast('오프라인입니다. 온라인이 되면 자동으로 동기화합니다.', 'err'); return; }
-          nowBtn.disabled = true;
-          const res = await Sync.syncNow({ full: true });
-          nowBtn.disabled = false;
-          if (res && res.error) UI.toast(res.error, 'err');
-          else if (res && res.skipped) UI.toast('지금은 동기화할 수 없습니다. 잠시 후 다시 시도해 주세요.', 'err');
-          else UI.toast('동기화 완료 · 올림 ' + ((res && res.pushed) || 0) + '건 · 받음 ' + ((res && res.pulled) || 0) + '건', 'ok');
-          await UI.render();
+          const hNow = UI.busy(nowBtn, { label: '동기화 중…' });
+          if (!hNow) return;
+          UI.holdRender(true);                 // 동기화가 화면을 다시 그려도 로딩·체크 표시가 남게
+          let res = null;
+          try {
+            res = await Sync.syncNow({ full: true });
+          } catch (e) {
+            res = { error: e.message || String(e) };
+          }
+          if (res && res.error) { hNow.fail(); UI.toast(res.error, 'err'); }
+          else if (res && res.skipped) { hNow.fail(); UI.toast('지금은 동기화할 수 없습니다. 잠시 후 다시 시도해 주세요.', 'err'); }
+          else {
+            hNow.done('동기화 완료');
+            UI.toast('동기화 완료 · 올림 ' + ((res && res.pushed) || 0) + '건 · 받음 ' + ((res && res.pulled) || 0) + '건', 'ok');
+          }
+          setTimeout(() => { UI.holdRender(false); UI.render(); }, 760);
         };
 
         const offBtn = el.querySelector('[data-act="disconnect"]');
@@ -943,7 +972,7 @@
       '<a class="menu-tile" href="#/import"><span class="mi">' + UI.icon('upload') + '</span><span class="mt">엑셀 가져오기</span><span class="ms">과거 여행</span></a>' +
       '</div></div>';
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.10.2 · 「사전 준비」 → 「여행 전 지출」 개명·결제 주체 기준 통일 · 일자별 「여행 전 지출」 묶음 제목·여행 폼 안내의 부제 문구 제거 · 백업 복원 방식 3택(이 기기만·모든 기기·새 코드) · 동기화 삭제 우선 + 충돌 복구 후보 · 서버 시각 기준 동기화 · 백업에 가족 코드 제외 · 서비스워커 CORE 원자 설치와 자산 버전 키 · CSV 수식 무력화 · 지출 0건 엑셀 요약 저장 · PDF 결제 주체 % 통일 · 저장 공간 영구 저장 요청 · 여행 폼 입력 보호 · 표지 사진·앱 로고를 눌러 이미지만 크게 보기(전체 화면 라이트박스) · 홈 대표 여행 카드 전체를 눌러 여행으로(「지출 등록」·「통계」 버튼) · 하단 플로팅 메뉴를 아이폰 사진 앱처럼 화면 아래쪽에 더 바짝 내림 · 화면 밀집도·폰트 소폭 축소(한 화면에 지출 한 줄 더) · 지출 입력 중 예상 원화 실시간 표시(예상 금액 채우기) · 원화 미확정 목록에서 바로 입력·입력한 건 일괄 확정 · 여행 폼 최신 환율 불러오기(open.er-api.com → currency-api) · 여행 요약 6칸 · 전체 1일 평균 추가 · 스크롤하면 하단 독이 활성 탭만 남기고 접힘 · 하단 독 슬라이딩 리퀴드 글래스 렌즈·손가락 드래그 · 통계 섹션 세로 간격 22px 통일 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 금액 입력칸(현지·원화·원화 미확정) 1,000단위 자동 쉼표 · 오프라인 우선 PWA</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.10.3 · 숫자 카운트업(홈·여행·통계 금액이 부드럽게 올라감) · 스켈레톤 로딩(앱을 열 때·엑셀 읽는 동안 실제 카드 모양 placeholder) · 상태 필터 세그먼트 컨트롤 · 잘못된 입력 흔들기(지출·여행·미확정) · 로딩 버튼과 성공 체크(저장·환율·일괄 확정·동기화·백업) · 확인 필요 건수 알림 배지(더보기 탭·타일) · 「사전 준비」 → 「여행 전 지출」 개명·결제 주체 기준 통일 · 일자별 「여행 전 지출」 묶음 제목·여행 폼 안내의 부제 문구 제거 · 백업 복원 방식 3택(이 기기만·모든 기기·새 코드) · 동기화 삭제 우선 + 충돌 복구 후보 · 서버 시각 기준 동기화 · 백업에 가족 코드 제외 · 서비스워커 CORE 원자 설치와 자산 버전 키 · CSV 수식 무력화 · 지출 0건 엑셀 요약 저장 · PDF 결제 주체 % 통일 · 저장 공간 영구 저장 요청 · 여행 폼 입력 보호 · 표지 사진·앱 로고를 눌러 이미지만 크게 보기(전체 화면 라이트박스) · 홈 대표 여행 카드 전체를 눌러 여행으로(「지출 등록」·「통계」 버튼) · 하단 플로팅 메뉴를 아이폰 사진 앱처럼 화면 아래쪽에 더 바짝 내림 · 화면 밀집도·폰트 소폭 축소(한 화면에 지출 한 줄 더) · 지출 입력 중 예상 원화 실시간 표시(예상 금액 채우기) · 원화 미확정 목록에서 바로 입력·입력한 건 일괄 확정 · 여행 폼 최신 환율 불러오기(open.er-api.com → currency-api) · 여행 요약 6칸 · 전체 1일 평균 추가 · 스크롤하면 하단 독이 활성 탭만 남기고 접힘 · 하단 독 슬라이딩 리퀴드 글래스 렌즈·손가락 드래그 · 통계 섹션 세로 간격 22px 통일 · 지출 목록 제목 옆 「사전 결제」 배지 제거 · 결제 주체별 지출 목록 드릴다운 · 수정·저장 후 목록 스크롤 위치 유지 · 커버 사진 고화질(1200px·WebP) · 지출 검색 돋보기 정렬 · 여행 「…」 메뉴 자동 닫힘 · 기간 달력 · 가족 코드 2인 실시간 동기화 · 엑셀 요약 시트 · A4 PDF 리포트 · 금액 입력칸(현지·원화·원화 미확정) 1,000단위 자동 쉼표 · 오프라인 우선 PWA</div>';
 
     return {
       title: '앱 설정',
@@ -963,7 +992,10 @@
           };
         });
         el.querySelector('#st-save').onclick = async () => {
+          const hSave = UI.busy(el.querySelector('#st-save'), { label: '저장 중…' });
+          if (!hSave) return;
           await Store.saveSettings({ lastCurrency: el.querySelector('#st-currency').value, lastPayer: payerSel });
+          hSave.done('저장했어요');
           UI.toast('기본값을 저장했어요.', 'ok');
         };
         if (navigator.storage && navigator.storage.estimate) {

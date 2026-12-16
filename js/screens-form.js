@@ -482,15 +482,17 @@
     form.onsubmit = async (ev) => {
       ev.preventDefault();
       const v = collect();
-      if (!v.date) { UI.toast('날짜를 선택해 주세요.', 'err'); dateEl.focus(); return; }
-      if (!v.title.trim()) { UI.toast('지출 내역을 입력해 주세요.', 'err'); titleEl.focus(); return; }
-      if (!v.categoryId) { UI.toast('카테고리를 선택해 주세요.', 'err'); return; }
-      if (U.num(v.localAmount) === null) { UI.toast('현지 금액을 입력해 주세요.', 'err'); localEl.focus(); return; }
-      if (v.currency !== 'KRW' && v.krwAmount !== '' && U.num(v.krwAmount) === null) { UI.toast('원화 금액을 숫자로 입력해 주세요.', 'err'); krwEl.focus(); return; }
-      if (!v.payer) { UI.toast('결제 주체를 선택해 주세요.', 'err'); return; }
-      if (v.paymentMethod === 'card' && !v.cardId) { UI.toast('결제 카드를 선택하거나 현금을 선택해 주세요.', 'err'); return; }
-      saveBtn.disabled = true;
-      saveBtn.textContent = '저장 중…';
+      // v1.10.3 — 빠진 항목·형식 오류는 그 칸을 흔들어 알리고 포커스를 옮긴다.
+      const catWrap = el.querySelector('[data-cat]') ? el.querySelector('[data-cat]').closest('.chips') : null;
+      if (!v.date) { UI.invalid(dateEl, '날짜를 선택해 주세요.'); return; }
+      if (!v.title.trim()) { UI.invalid(titleEl, '지출 내역을 입력해 주세요.'); return; }
+      if (!v.categoryId) { UI.invalid(catWrap || titleEl, '카테고리를 선택해 주세요.'); return; }
+      if (v.localAmount.trim() === '' || U.num(v.localAmount) === null) { UI.invalid(localEl, '현지 금액을 입력해 주세요.'); return; }
+      if (v.currency !== 'KRW' && v.krwAmount !== '' && U.num(v.krwAmount) === null) { UI.invalid(krwEl, '원화 금액을 숫자로 입력해 주세요.'); return; }
+      if (!v.payer) { UI.invalid(el.querySelector('#ef-payers'), '결제 주체를 선택해 주세요.'); return; }
+      if (v.paymentMethod === 'card' && !v.cardId) { UI.invalid(el.querySelector('#ef-payment'), '결제 카드를 선택하거나 현금을 선택해 주세요.'); return; }
+      const h = UI.busy(saveBtn, { label: isEdit ? '수정 중…' : '저장 중…' });
+      if (!h) return;
       try {
         const legacyCatSel = v.categoryId === '__legacy__';
         const legacyCardSel = v.cardId === '__legacy__';
@@ -516,9 +518,8 @@
         UI.toast(isEdit ? '수정했어요.' : '저장했어요.', 'ok');
         UI.go(isEdit ? backPath : '#/travel/' + t.id + '/expenses', { replace: true, restore: true });
       } catch (err) {
+        h.fail();
         UI.toast(err.message || String(err), 'err');
-        saveBtn.disabled = false;
-        saveBtn.textContent = isEdit ? '수정 저장' : '저장';
       }
     };
 

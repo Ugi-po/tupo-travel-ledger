@@ -39,7 +39,8 @@
       cardRes: {},
       error: '',
       result: null,
-      doneShown: false
+      doneShown: false,
+      parsing: false
     };
   }
   reset();
@@ -330,8 +331,12 @@
 
   /* ---------- 파일 읽기 ---------- */
   async function readFile(file) {
+    // v1.10.3 — 큰 엑셀 파일은 몇 초 걸릴 수 있다. 그동안 실제 화면 모양의 스켈레톤을 보여 준다.
+    imp.parsing = true;
+    imp.error = '';
+    UI.render();
+    await new Promise((r) => setTimeout(r, 40));    // 스켈레톤이 먼저 그려지도록 한 프레임 양보
     try {
-      imp.error = '';
       const data = await Spreadsheet.readSpreadsheet(file);
       const picked = pickSheet(data);
       const all = picked.rows || [];
@@ -367,8 +372,10 @@
         else imp.travelMode = 'new';
       }
       imp.step = 'map';
+      imp.parsing = false;
       UI.render();
     } catch (e) {
+      imp.parsing = false;
       imp.error = e.message || String(e);
       imp.step = 'select';
       UI.render();
@@ -378,6 +385,23 @@
 
   /* ---------- 화면 ---------- */
   function stepSelect() {
+    if (imp.parsing) {
+      // v1.10.3 — 파일을 읽는 동안 실제 카드 모양의 스켈레톤(입력 UI는 잠시 감춘다).
+      const skel = '<div class="card pad">' +
+        '<div class="eyebrow">파일 읽는 중</div>' +
+        '<h2 style="font-size:18px;font-weight:780;letter-spacing:-.4px;margin:4px 0 0">엑셀·CSV를 살펴보고 있어요</h2>' +
+        '<div class="small muted mt8">시트와 컬럼을 읽는 중입니다. 잠시만 기다려 주세요.</div>' +
+        '<div class="mt16">' + UI.skeleton('lines') + '</div>' +
+        '</div>' +
+        '<div class="section">' + UI.skeleton('list', { rows: 3, hero: false }) + '</div>';
+      return {
+        title: '엑셀 가져오기',
+        sub: '파일 읽는 중',
+        tab: 'more',
+        backTo: '#/more',
+        html: skel
+      };
+    }
     let html = '<div class="card pad"><div class="eyebrow">과거 여행 정리</div>' +
       '<h2 style="font-size:19px;font-weight:780;letter-spacing:-.4px;margin-top:4px">엑셀·CSV로 한 번에 가져오기</h2>' +
       '<div class="small muted mt8">이미 정리해 둔 과거 여행 지출을 업로드하면, 컬럼을 자동으로 맞춰 미리보기 후 등록합니다.</div>' +
@@ -591,14 +615,14 @@
 
         const run = el.querySelector('#imp-run');
         if (run) run.onclick = async () => {
-          run.disabled = true;
-          run.textContent = '가져오는 중…';
+          const h = UI.busy(run, { label: '가져오는 중…' });
+          if (!h) return;
           try {
             await doImport();
           } catch (e) {
-            UI.toast(e.message || String(e), 'err');
-            run.disabled = false;
+            h.fail();
             run.textContent = '다시 시도';
+            UI.toast(e.message || String(e), 'err');
           }
         };
       }

@@ -76,9 +76,9 @@
     let html = '<div class="search-field">' +
       '<span class="si">' + UI.icon('search') + '</span>' +
       '<input class="input" id="trv-q" type="search" enterkeyhint="search" placeholder="여행명 · 국가 검색" value="' + U.esc(state.q) + '" autocomplete="off"></div>' +
-      '<div class="chips mt12" id="trv-filters">' +
-      FILTERS.map((f) => '<button class="chip ' + (state.filter === f.key ? 'on' : '') + '" data-f="' + f.key + '">' + f.label + '<span class="cnt">' + (counts[f.key] || 0) + '</span></button>').join('') +
-      '</div>' +
+      // v1.10.3 — 상태 필터는 칩 대신 하나의 세그먼트 컨트롤로 정돈(건수는 작게 옆에)
+      UI.segmented(FILTERS.map((f) => ({ key: f.key, label: f.label, count: counts[f.key] || 0, on: state.filter === f.key })),
+        { id: 'trv-filters', attr: 'data-f', label: '여행 상태', cls: 'mt12' }) +
       '<div class="toolbar"><select class="select" id="trv-sort" aria-label="정렬">' +
       SORTS.map((s) => '<option value="' + s.key + '"' + (state.sort === s.key ? ' selected' : '') + '>' + s.label + '</option>').join('') +
       '</select></div>' +

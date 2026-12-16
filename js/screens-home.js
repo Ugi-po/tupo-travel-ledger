@@ -69,7 +69,7 @@
           '<div class="hero-meta">' + (feat.country ? U.esc(feat.country) + ' · ' : '') + U.fmtDateShort(feat.startDate) + ' – ' + U.fmtDateShort(feat.endDate) + ' · ' + s.tripDays + '일</div>' +
           '<div class="hero-money"><div class="hero-money-l">' +
           '<div class="hero-total-label">총 지출</div>' +
-          '<div class="hero-total">' + U.fmtKrw(s.totalKrw) + '</div>' +
+          '<div class="hero-total" data-cu="' + Math.round(s.totalKrw) + '" data-cu-fmt="krw" data-cu-key="home-hero">' + U.fmtKrw(s.totalKrw) + '</div>' +
           '<div class="hero-sub">사전 결제 포함 · 지출 ' + s.expenseCount + '건</div>' +
           (s.estimatedCount ? '<div class="hero-est">예상 포함 약 ' + U.fmtKrw(s.estimatedTotalKrw) + ' (참고)</div>' : '') +
           '</div>' + UI.mascot('couple', 'hero-mascot') + '</div>' +
@@ -103,7 +103,7 @@
       }
     }
 
-    html += '<div class="dev-note">투포 여행 가계부 v1.10.2 · ' + (window.Sync && Sync.restoredInfo && Sync.restoredInfo() ? '동기화 꺼짐(복원됨)' : window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
+    html += '<div class="dev-note">투포 여행 가계부 v1.10.3 · ' + (window.Sync && Sync.restoredInfo && Sync.restoredInfo() ? '동기화 꺼짐(복원됨)' : window.Sync && Sync.state.enabled ? '가족 코드 동기화 켜짐' : '이 기기에만 저장됩니다') + '</div>';
 
     return {
       title: '투포 여행 가계부',
@@ -579,7 +579,7 @@
     const fxRate = t && t.fxRate ? String(t.fxRate) : '';
     const fxOptions = U.CURRENCIES.map((c) =>
       '<option value="' + c.code + '"' + (fxCur === c.code ? ' selected' : '') + '>' + c.code + ' · ' + U.esc(c.name) + '</option>').join('');
-    return '<form id="travel-form" autocomplete="off">' +
+    return '<form id="travel-form" autocomplete="off" novalidate>' +
       '<div class="card pad">' +
       '<div class="form-section"><label class="form-label" for="tf-name">여행명 <span class="req">필수</span></label>' +
       '<input class="input" id="tf-name" type="text" placeholder="예: 2026 오사카 · 교토" value="' + U.esc(t ? t.name : '') + '" required maxlength="40"></div>' +
@@ -648,8 +648,9 @@
         const code = fxCurEl ? fxCurEl.value : '';
         if (!code || code === 'KRW') return;
         const unit = U.fxUnitOf(code);
-        fxBtn.disabled = true;
-        fxBtn.textContent = '불러오는 중…';
+        // v1.10.3 — 불러오는 동안 로딩 스피너 + 중복 클릭 방지, 성공하면 버튼에 체크
+        const h = UI.busy(fxBtn, { label: '불러오는 중…' });
+        if (!h) return;
         if (fxNote) { fxNote.className = 'fx-note'; fxNote.textContent = '최신 환율을 확인하고 있어요…'; }
         try {
           const r = await U.fetchKrwRate(code);
@@ -661,15 +662,19 @@
             fxNote.textContent = (r.date ? r.date + ' 기준 · ' : '') + unit + ' ' + code + ' = ' +
               U.fmtKrw(amount) + ' · 필요하면 직접 고쳐도 돼요.';
           }
+          h.stop();
+          UI.doneFlash(fxBtn);
           UI.toast('최신 환율을 채웠어요.', 'ok');
         } catch (err) {
+          h.fail();
           if (fxNote) {
             fxNote.className = 'fx-note err';
             fxNote.textContent = (err && err.message ? err.message : '환율을 불러오지 못했어요. 직접 입력해 주세요.');
           }
         } finally {
-          fxBtn.innerHTML = idleLabel;
-          paintFxUi();
+          // 완료 체크(1.5초) 뒤에는 원래 라벨로 돌아가고, 버튼 상태는 통화에 맞춰 다시 맞춘다.
+          setTimeout(paintFxUi, 1600);
+          if (fxBtn.innerHTML === idleLabel) paintFxUi();
         }
       });
     }
@@ -718,10 +723,13 @@
           e.preventDefault();
           const v = collect();
           const fx = fxFromForm(v);
-          if (!v.name) { UI.toast('여행명을 입력해 주세요.', 'err'); return; }
-          if (!v.startDate || !v.endDate) { UI.toast('여행 기간을 입력해 주세요.', 'err'); return; }
-          if (v.endDate < v.startDate) { UI.toast('종료일이 시작일보다 빠릅니다.', 'err'); return; }
-          if (fx.error) { UI.toast(fx.error, 'err'); return; }
+          // v1.10.3 — 빠진 항목은 그 칸을 흔들어 알리고 포커스를 옮긴다.
+          if (!v.name) { UI.invalid(el.querySelector('#tf-name'), '여행명을 입력해 주세요.'); return; }
+          if (!v.startDate || !v.endDate) { UI.invalid(el.querySelector(!v.startDate ? '#tf-start' : '#tf-end'), '여행 기간을 입력해 주세요.'); return; }
+          if (v.endDate < v.startDate) { UI.invalid(el.querySelector('#tf-end'), '종료일이 시작일보다 빠릅니다.'); return; }
+          if (fx.error) { UI.invalid(el.querySelector('#tf-fx-rate'), fx.error); return; }
+          const h = UI.busy(form.querySelector('.save'), { label: '만드는 중…' });
+          if (!h) return;
           try {
             const t = await Store.createTravel({
               name: v.name, country: v.country, startDate: v.startDate, endDate: v.endDate,
@@ -730,7 +738,7 @@
             });
             UI.toast('여행을 만들었어요.', 'ok');
             UI.go('#/travel/' + t.id, { replace: true });
-          } catch (err) { UI.toast(err.message, 'err'); }
+          } catch (err) { h.fail(); UI.toast(err.message, 'err'); }
         };
       }
     };
@@ -754,10 +762,12 @@
           e.preventDefault();
           const v = collect();
           const fx = fxFromForm(v);
-          if (!v.name) { UI.toast('여행명을 입력해 주세요.', 'err'); return; }
-          if (!v.startDate || !v.endDate) { UI.toast('여행 기간을 입력해 주세요.', 'err'); return; }
-          if (v.endDate < v.startDate) { UI.toast('종료일이 시작일보다 빠릅니다.', 'err'); return; }
-          if (fx.error) { UI.toast(fx.error, 'err'); return; }
+          if (!v.name) { UI.invalid(el.querySelector('#tf-name'), '여행명을 입력해 주세요.'); return; }
+          if (!v.startDate || !v.endDate) { UI.invalid(el.querySelector(!v.startDate ? '#tf-start' : '#tf-end'), '여행 기간을 입력해 주세요.'); return; }
+          if (v.endDate < v.startDate) { UI.invalid(el.querySelector('#tf-end'), '종료일이 시작일보다 빠릅니다.'); return; }
+          if (fx.error) { UI.invalid(el.querySelector('#tf-fx-rate'), fx.error); return; }
+          const h = UI.busy(form.querySelector('.save'), { label: '저장 중…' });
+          if (!h) return;
           try {
             await Store.updateTravel(t.id, {
               name: v.name, country: v.country, startDate: v.startDate, endDate: v.endDate,
@@ -766,7 +776,7 @@
             });
             UI.toast('저장했어요.', 'ok');
             UI.go('#/travel/' + t.id, { replace: true, restore: true });
-          } catch (err) { UI.toast(err.message, 'err'); }
+          } catch (err) { h.fail(); UI.toast(err.message, 'err'); }
         };
       }
     };

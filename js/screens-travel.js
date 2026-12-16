@@ -90,7 +90,7 @@
       '<span class="status-chip ' + st + '"><span class="dot"></span>' + statusLabel + '</span></div>' +
       '<div class="hero-meta">' + (t.country ? U.esc(t.country) + ' · ' : '') + U.fmtDateShort(t.startDate) + ' – ' + U.fmtDateShort(t.endDate) + ' · ' + s.tripDays + '일</div>' +
       '<div class="hero-total-label">총 지출</div>' +
-      '<div class="hero-total">' + U.fmtKrw(s.totalKrw) + '</div>' +
+      '<div class="hero-total" data-cu="' + Math.round(s.totalKrw) + '" data-cu-fmt="krw" data-cu-key="travel-hero-' + t.id + '">' + U.fmtKrw(s.totalKrw) + '</div>' +
       '<div class="hero-sub">사전 결제 포함 · 지출 ' + s.expenseCount + '건</div>' +
       (s.estimatedCount ? '<div class="hero-est">예상 포함 약 ' + U.fmtKrw(s.estimatedTotalKrw) + ' (참고)</div>' : '') +
       (s.fx ? '<div class="hero-fx">기준 환율 ' + s.fx.unit + ' ' + U.esc(s.fx.currency) + ' = ' + U.fmtKrw(s.fx.krw) + '</div>' : '') +
@@ -440,11 +440,15 @@
   });
 
   /* ---------------- 파일 내보내기 ---------------- */
+  // v1.10.3 — 같은 파일을 두 번 누르면 두 번 만들어지지 않게 잠근다(시트는 바로 닫히므로 버튼 대신 안내).
+  let exportRunning = false;
+
   const LedgerIO = {
     exportTravel: function (travelId, format) {
       const t = Store.travel(travelId);
       if (!t) { UI.toast('여행을 찾을 수 없습니다.', 'err'); return; }
       if (format === 'pdf') return LedgerIO.exportPdf(travelId);
+      if (exportRunning) { UI.toast('파일을 만드는 중이에요. 잠시만 기다려 주세요.'); return; }
       const rows = Store.exportRows(travelId);
       const stamp = U.todayISO();
       const safeName = U.safeFileName(t.name);
@@ -466,6 +470,7 @@
         return;
       }
       const base = safeName + '_지출내역_' + stamp;
+      exportRunning = true;
       try {
         if (format === 'csv') {
           U.downloadBlob(Spreadsheet.buildCsv(rows), base + '.csv');
@@ -477,12 +482,16 @@
         UI.toast((format === 'csv' ? 'CSV' : '엑셀') + ' 파일을 저장했어요.', 'ok');
       } catch (e) {
         UI.toast('내보내기 실패: ' + e.message, 'err');
+      } finally {
+        exportRunning = false;
       }
     },
     exportPdf: function (travelId) {
       const t = Store.travel(travelId);
       if (!t) { UI.toast('여행을 찾을 수 없습니다.', 'err'); return; }
       if (!Store.expensesOf(travelId).length) { UI.toast('내보낼 지출이 없습니다. PDF 리포트는 지출 내역이 있어야 만들 수 있어요.', 'err'); return; }
+      if (exportRunning) { UI.toast('파일을 만드는 중이에요. 잠시만 기다려 주세요.'); return; }
+      exportRunning = true;
       UI.toast('A4 리포트를 만드는 중…');
       // 토스트가 먼저 그려진 뒤 캔버스 렌더링이 시작되도록 한 프레임 양보
       setTimeout(function () {
@@ -492,6 +501,8 @@
           UI.toast('PDF 리포트(' + out.pageCount + '쪽)를 저장했어요.', 'ok');
         } catch (e) {
           UI.toast('PDF 생성 실패: ' + e.message, 'err');
+        } finally {
+          exportRunning = false;
         }
       }, 80);
     },

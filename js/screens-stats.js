@@ -34,7 +34,7 @@
       '<span class="small muted">' + s.expenseCount + '건</span></div>' +
       '<div class="donut-body"><div class="donut-side">' +
       (s.totalKrw > 0
-        ? UI.donut(donutRows, '총 지출', U.fmtKrw(s.totalKrw))
+        ? UI.donut(donutRows, '총 지출', U.fmtKrw(s.totalKrw), { value: s.totalKrw, key: 'stats-donut-' + t.id })
         : '<div style="padding:18px 0 8px" class="center"><div class="donut-v" style="font-size:20px">' + U.fmtKrw(0) + '</div><div class="help">원화 확정된 지출이 아직 없습니다.</div></div>') +
       '<div style="text-align:center;margin:-4px 0 6px" class="help">항목을 누르면 그 카테고리 지출이 펼쳐집니다.</div>' +
       '</div>' +
@@ -121,11 +121,11 @@
     const summaryCard = '<div class="section"><div class="section-head"><h2>여행 요약</h2><span class="sub">원화 확정 기준</span></div>' +
       '<div class="payer-split six">' +
       '<div class="ps"><div class="k">여행 일수</div><div class="v">' + s.tripDays + '일</div></div>' +
-      '<div class="ps"><div class="k">전체 총지출</div><div class="v">' + U.fmtKrw(s.totalKrw) + '</div></div>' +
-      '<div class="ps"><div class="k">1일 평균 (전체)</div><div class="v">' + U.fmtKrw(Math.round(s.dailyAvgAll)) + '</div></div>' +
-      '<div class="ps"><div class="k">1일 평균 (여행 중)</div><div class="v">' + U.fmtKrw(Math.round(s.dailyAvg)) + '</div></div>' +
-      '<div class="ps"><div class="k">여행 중 지출</div><div class="v">' + U.fmtKrw(s.tripKrw) + '</div></div>' +
-      '<div class="ps"><div class="k">사전 결제</div><div class="v">' + U.fmtKrw(s.preKrw) + '</div></div>' +
+      '<div class="ps"><div class="k">전체 총지출</div><div class="v" data-cu="' + Math.round(s.totalKrw) + '" data-cu-fmt="krw" data-cu-key="stats-sum-total-' + t.id + '">' + U.fmtKrw(s.totalKrw) + '</div></div>' +
+      '<div class="ps"><div class="k">1일 평균 (전체)</div><div class="v" data-cu="' + Math.round(s.dailyAvgAll) + '" data-cu-fmt="krw" data-cu-key="stats-sum-avgall-' + t.id + '">' + U.fmtKrw(Math.round(s.dailyAvgAll)) + '</div></div>' +
+      '<div class="ps"><div class="k">1일 평균 (여행 중)</div><div class="v" data-cu="' + Math.round(s.dailyAvg) + '" data-cu-fmt="krw" data-cu-key="stats-sum-avg-' + t.id + '">' + U.fmtKrw(Math.round(s.dailyAvg)) + '</div></div>' +
+      '<div class="ps"><div class="k">여행 중 지출</div><div class="v" data-cu="' + Math.round(s.tripKrw) + '" data-cu-fmt="krw" data-cu-key="stats-sum-trip-' + t.id + '">' + U.fmtKrw(s.tripKrw) + '</div></div>' +
+      '<div class="ps"><div class="k">사전 결제</div><div class="v" data-cu="' + Math.round(s.preKrw) + '" data-cu-fmt="krw" data-cu-key="stats-sum-pre-' + t.id + '">' + U.fmtKrw(s.preKrw) + '</div></div>' +
       '</div>' +
       (s.unconfirmedCount
         ? '<a class="banner mt12" href="#/travel/' + t.id + '/unconfirmed" style="text-decoration:none;display:flex"><span class="ii">' + UI.icon('alert') + '</span><div class="bt"><div class="b1">원화 미확정 ' + s.unconfirmedCount + '건</div><div class="b2">원화 합계에서 제외되어 있습니다 · 입력하러 가기</div></div></a>'

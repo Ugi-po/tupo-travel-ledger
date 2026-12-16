@@ -1574,3 +1574,106 @@ html[data-theme="dark"] .hero .hero-cover:focus-visible { outline-color: rgba(23
   .cover-pick .cp-thumb { width: 64px; height: 48px; }
   .trip-card .tc-cover { height: 88px; margin: -13px -13px 11px; }
 }
+
+/* ============================================================
+   v1.10.3 — 인터랙션 킷 (스켈레톤 · 카운트업 · 흔들기 · 로딩 버튼 · 알림 배지 · 세그먼트)
+   ============================================================ */
+
+/* 1. 스켈레톤 — 실제 화면 형태의 회색 placeholder */
+.skel {
+  position: relative; overflow: hidden;
+  background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 14px;
+}
+.skel::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 78%, transparent), transparent);
+  animation: skel-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes skel-shimmer { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
+.sk-hero { height: 158px; border-radius: var(--radius); margin-bottom: 14px; }
+.sk-card { height: 86px; border-radius: var(--radius); }
+.sk-row { min-height: 62px; display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: center; padding: 12px 14px; }
+.sk-ico { width: 36px; height: 36px; border-radius: 11px; background: var(--line); display: block; }
+.sk-lines2 { display: grid; gap: 7px; }
+.sk-line { height: 11px; border-radius: 6px; background: var(--line); display: block; }
+.sk-title { height: 24px; border-radius: 8px; width: 46%; margin-bottom: 12px; }
+.sk-list { display: grid; gap: 8px; }
+.sk-lines { display: grid; gap: 9px; padding: 16px; }
+.sk-note { text-align: center; font-size: 12px; color: var(--muted); font-weight: 650; margin-top: 14px; }
+/* 앱을 열자마자 아주 빠르게 준비되면 깜빡이지 않도록 150ms 뒤에야 나타난다 */
+.boot-skel { opacity: 0; animation: skel-appear .01s linear .15s forwards; }
+@keyframes skel-appear { to { opacity: 1; } }
+
+/* 2. 숫자 카운트업 — 자리수가 흔들리지 않게 고정폭 숫자 */
+.cu-run { font-variant-numeric: tabular-nums; }
+
+/* 3. 입력 오류 흔들기 */
+.shake { animation: shake-x .42s cubic-bezier(.36, .07, .19, .97) both; }
+@keyframes shake-x {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(3px); }
+  30%, 50%, 70% { transform: translateX(-5px); }
+  40%, 60% { transform: translateX(5px); }
+  100% { transform: none; }
+}
+.input.is-invalid, .select.is-invalid, .chips.is-invalid, .textarea.is-invalid {
+  border-color: var(--danger) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 13%, transparent) !important;
+}
+
+/* 4. 로딩 버튼 + 성공 체크 */
+.btn.is-busy { pointer-events: none; }
+.btn.is-busy .btn-label { opacity: .74; }
+.spin {
+  display: inline-block; width: 15px; height: 15px; border-radius: 50%;
+  border: 2px solid currentColor; border-top-color: transparent;
+  animation: spin .7s linear infinite; vertical-align: -2px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn.is-done {
+  background: var(--ok-soft) !important; color: var(--ok) !important;
+  border-color: color-mix(in srgb, var(--ok) 28%, transparent) !important;
+  box-shadow: none !important; pointer-events: none;
+}
+.btn.is-done svg { width: 16px; height: 16px; }
+.toast.ok::before { content: '✓'; font-weight: 900; margin-right: 6px; }
+.toast.err::before { content: '!'; font-weight: 900; margin-right: 6px; }
+
+/* 5. 알림 배지 — 하단 탭·더보기 타일의 확인 필요 건수 */
+.tabbar .tab .tab-badge {
+  position: absolute; top: 3px; right: 14px; min-width: 16px; height: 16px; padding: 0 4px;
+  border-radius: 999px; background: #C8472F; color: #FFF;
+  font-size: 9.5px; font-weight: 800; letter-spacing: 0; line-height: 1;
+  display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+  text-shadow: none;
+}
+html[data-theme="dark"] .tabbar .tab .tab-badge { background: #E0654C; color: #1A1412; }
+.tab-dock.is-compact .tabbar .tab .tab-badge,
+.tab-dock.is-compact .tab .tab-badge { display: none; }
+.menu-tile { position: relative; }
+.menu-tile .tile-badge {
+  position: absolute; top: 10px; right: 10px; min-width: 19px; height: 19px; padding: 0 5px;
+  border-radius: 999px; background: #C8472F; color: #FFF;
+  font-size: 10px; font-weight: 800; display: grid; place-items: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .18);
+}
+html[data-theme="dark"] .menu-tile .tile-badge { background: #E0654C; color: #1A1412; box-shadow: none; }
+.menu-tile .tile-badge.danger { background: var(--danger-soft); color: var(--danger); box-shadow: none; }
+html[data-theme="dark"] .menu-tile .tile-badge.danger { background: var(--danger-soft); color: var(--danger); }
+
+/* 6. 세그먼트 컨트롤 보조 — 건수·작은 변형 */
+.seg .sb .cnt { font-size: 10px; font-weight: 800; opacity: .58; margin-left: 4px; }
+.seg .sb.on .cnt { opacity: .85; }
+.seg.seg-sm .sb { min-height: 34px; padding: 6px 4px; font-size: 12px; }
+.seg-wrap { margin: 12px 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .skel::after { animation: none; }
+  .boot-skel { animation: none; opacity: 1; }
+  .shake { animation: none; }
+  .spin { animation-duration: 1.6s; }
+}
+
+/* 완료 체크를 라벨 앞에만 덧붙일 때 */
+.btn .done-mark { display: inline-flex; width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; }
+.btn .done-mark svg { width: 14px; height: 14px; }

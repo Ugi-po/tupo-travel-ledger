@@ -434,8 +434,8 @@
     return all.length ? all[0].id : null;
   }
 
-  /** 카테고리별 지출 도넛 차트 */
-  function donut(rows, label, valueText) {
+  /** 카테고리별 지출 도넛 차트 — opts.value를 주면 가운데 금액이 카운트업된다 */
+  function donut(rows, label, valueText, opts) {
     const total = rows.reduce((a, r) => a + r.value, 0);
     const R = 46;
     const C = 2 * Math.PI * R;
@@ -451,8 +451,244 @@
     return '<div class="donut-wrap">' +
       '<svg class="donut" viewBox="0 0 120 120" role="img" aria-label="' + U.esc(label) + ' 도넛 차트">' +
       '<circle class="donut-track" cx="60" cy="60" r="' + R + '" fill="none" stroke-width="14"></circle>' + segs + '</svg>' +
-      '<div class="donut-center"><div class="donut-k">' + U.esc(label) + '</div><div class="donut-v">' + U.esc(valueText) + '</div></div>' +
+      '<div class="donut-center"><div class="donut-k">' + U.esc(label) + '</div><div class="donut-v"' +
+      (opts && opts.value !== undefined && opts.value !== null && isFinite(Number(opts.value))
+        ? ' data-cu="' + Number(opts.value) + '" data-cu-fmt="krw"' + (opts.key ? ' data-cu-key="' + U.esc(opts.key) + '"' : '')
+        : '') + '>' + U.esc(valueText) + '</div></div>' +
       '</div>';
+  }
+
+  /* ---------------- v1.10.3 인터랙션 킷 ----------------
+   * 기다리는 순간과 잘못된 입력을 앱답게 만드는 공통 조각.
+   *   countUps()   숫자 카운트업 (prefers-reduced-motion이면 값만 바로)
+   *   shake()      잘못된 입력·누락 항목 흔들기 + 포커스
+   *   invalid()    빨간 안내 토스트 + 흔들기
+   *   busy()       버튼 중복 클릭 방지 스피너 → 완료 시 체크
+   *   segmented()  여러 선택지를 하나의 세그먼트 컨트롤로
+   *   badge()      확인이 필요한 건수 배지
+   *   skeleton()   데이터를 기다리는 동안 실제 카드 형태의 placeholder
+   */
+  function reducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  const CU_MS = 300;                    // 카운트업 길이 — 기다리지 않을 만큼 짧게
+  const cuLast = Object.create(null);    // data-cu-key별 직전 숫자(다시 그려도 그 값에서 이어 올라간다)
+
+  function cuText(fmt, v) {
+    if (fmt === 'krw') return U.fmtKrw(v);
+    if (fmt === 'krw-plain') return U.fmtKrwPlain(v);
+    if (fmt === 'decimal') return U.fmtNumber(v, 2);
+    return U.fmtNumber(v, 0);
+  }
+
+  /** el의 숫자를 to까지 부드럽게 올린다(1,000단위 쉼표·통화기호 유지). */
+  function countUp(el, to, opts) {
+    opts = opts || {};
+    if (!el) return;
+    const target = Math.round(Number(to) || 0);
+    const fmt = opts.fmt || 'num';
+    const suffix = opts.suffix || '';
+    const key = opts.key || el.getAttribute('data-cu-key') || '';
+    const draw = (v) => { el.textContent = cuText(fmt, v) + suffix; };
+    draw(target);
+    const from = (key && cuLast[key] !== undefined) ? cuLast[key] : 0;
+    if (key) cuLast[key] = target;
+    if (reducedMotion() || document.hidden || from === target || Math.abs(target - from) < 2) return;
+    const t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+    el.classList.add('cu-run');
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / CU_MS);
+      const eased = 1 - Math.pow(1 - p, 3);
+      draw(Math.round(from + (target - from) * eased));
+      if (p < 1) requestAnimationFrame(step);
+      else { draw(target); el.classList.remove('cu-run'); }
+    };
+    requestAnimationFrame(step);
+  }
+
+  /** 화면 안의 [data-cu] 요소를 모두 카운트업 — data-cu=목표값, data-cu-fmt=krw|num, data-cu-suffix, data-cu-key */
+  function countUps(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('[data-cu]').forEach((el) => {
+      const to = Number(el.getAttribute('data-cu'));
+      if (!isFinite(to)) return;
+      countUp(el, to, {
+        fmt: el.getAttribute('data-cu-fmt') || 'num',
+        suffix: el.getAttribute('data-cu-suffix') || '',
+        key: el.getAttribute('data-cu-key') || ''
+      });
+    });
+  }
+
+  /** 잘못된 입력칸을 좌우로 흔들고 그 칸으로 포커스를 옮긴다. */
+  function shake(el, opts) {
+    opts = opts || {};
+    if (!el) return;
+    el.classList.remove('is-invalid', 'shake');
+    void el.offsetWidth;                  // 애니메이션 재시작
+    el.classList.add('shake');
+    if (opts.invalid !== false) el.classList.add('is-invalid');
+    clearTimeout(el._shakeT);
+    el._shakeT = setTimeout(() => el.classList.remove('shake'), 470);
+    const clear = () => {
+      el.classList.remove('is-invalid');
+      el.removeEventListener('input', clear);
+      el.removeEventListener('change', clear);
+    };
+    el.addEventListener('input', clear);
+    el.addEventListener('change', clear);
+    if (opts.scroll !== false && typeof el.scrollIntoView === 'function') {
+      try { el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { /* noop */ }
+    }
+    if (opts.focus !== false && typeof el.focus === 'function') {
+      try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) { /* noop */ } }
+    }
+  }
+
+  /** 잘못된 입력 한 곳 — 안내 토스트 + 흔들기 (+ 빨간 테두리) */
+  function invalid(el, message) {
+    if (message) toast(message, 'err');
+    shake(el);
+    return false;
+  }
+
+  /**
+   * 버튼을 로딩 상태로(중복 클릭 방지). 돌려받은 done()/fail()로 끝낸다.
+   *   done('저장했어요') → 체크 아이콘 + 초록 버튼(1.5초 뒤 원래대로)
+   */
+  function busy(btn, opts) {
+    opts = opts || {};
+    if (!btn || btn.dataset.busy === '1') return null;
+    const original = btn.innerHTML;
+    btn.dataset.busy = '1';
+    btn.classList.add('is-busy');
+    btn.classList.remove('is-done');
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
+    if (opts.label) {
+      btn.innerHTML = '<span class="spin" aria-hidden="true"></span><span class="btn-label">' + U.esc(opts.label) + '</span>';
+    }
+    let ended = false;
+    const restore = () => {
+      if (!btn.isConnected) return;
+      btn.innerHTML = original;
+      btn.classList.remove('is-busy', 'is-done');
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+      delete btn.dataset.busy;
+    };
+    return {
+      done(label) {
+        if (ended) return;
+        ended = true;
+        btn.innerHTML = icon('check', 'i') + '<span class="btn-label">' + U.esc(label || '완료') + '</span>';
+        btn.classList.remove('is-busy');
+        btn.classList.add('is-done');
+        btn.disabled = false;
+        btn.removeAttribute('aria-busy');
+        delete btn.dataset.busy;
+        setTimeout(restore, 1500);
+      },
+      fail() { if (ended) return; ended = true; restore(); },
+      stop() { if (ended) return; ended = true; restore(); }
+    };
+  }
+
+  /**
+   * 버튼에 짧게 체크 표시만 덧붙인다(라벨은 그대로) — 완료 피드백이 필요한 순간에.
+   * 예: 최신 환율을 불러온 직후 “✓ 최신 환율 불러오기”
+   */
+  function doneFlash(btn, opts) {
+    opts = opts || {};
+    if (!btn) return;
+    btn.classList.add('is-done');
+    let mark = btn.querySelector('.done-mark');
+    if (!mark) {
+      mark = document.createElement('span');
+      mark.className = 'done-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.innerHTML = '<svg><use href="#i-check"></use></svg>';
+      btn.insertBefore(mark, btn.firstChild);
+    }
+    clearTimeout(btn._doneT);
+    btn._doneT = setTimeout(() => {
+      if (!btn.isConnected) return;
+      btn.classList.remove('is-done');
+      const m = btn.querySelector('.done-mark');
+      if (m) m.remove();
+    }, opts.ms || 1400);
+  }
+
+  /** 여러 선택지를 하나의 버튼 그룹으로 — items=[{key,label,count,on,title}] */
+  function segmented(items, opts) {
+    opts = opts || {};
+    const attr = opts.attr || 'data-seg';
+    return '<div class="seg' + (opts.sm ? ' seg-sm' : '') + (opts.cls ? ' ' + opts.cls : '') + '"' +
+      (opts.id ? ' id="' + U.esc(opts.id) + '"' : '') +
+      (opts.label ? ' role="group" aria-label="' + U.esc(opts.label) + '"' : '') + '>' +
+      items.map((it) => '<button type="button" class="sb' + (it.on ? ' on' : '') + '" ' + attr + '="' + U.esc(it.key) + '"' +
+        ' aria-pressed="' + (it.on ? 'true' : 'false') + '"' + (it.title ? ' title="' + U.esc(it.title) + '"' : '') + '>' +
+        U.esc(it.label) + (it.count === undefined || it.count === null ? '' : '<span class="cnt">' + Number(it.count) + '</span>') +
+        '</button>').join('') + '</div>';
+  }
+
+  /** 확인이 필요한 건수 배지 — 0이면 아무것도 그리지 않는다 */
+  function badge(n, opts) {
+    opts = opts || {};
+    const v = Math.round(Number(n) || 0);
+    if (v <= 0) return '';
+    const max = opts.max || 99;
+    return '<span class="' + (opts.cls || 'tile-badge') + '"' + (opts.label ? ' aria-label="' + U.esc(opts.label) + '"' : '') + '>' +
+      (v > max ? max + '+' : v) + '</span>';
+  }
+
+  /** 데이터를 기다리는 동안 보여 줄 스켈레톤 — kind: 'home' | 'list' | 'card' | 'lines' */
+  function skeleton(kind, opts) {
+    opts = opts || {};
+    const n = opts.rows || 3;
+    const row = '<div class="sk-row skel" aria-hidden="true"><span class="sk-ico"></span>' +
+      '<span class="sk-lines2"><span class="sk-line" style="width:62%"></span><span class="sk-line" style="width:40%"></span></span></div>';
+    const rows = new Array(n).fill(row).join('');
+    if (kind === 'card') return '<div class="sk-card skel" aria-hidden="true"></div>';
+    if (kind === 'lines') {
+      return '<div class="skel sk-lines" aria-hidden="true"><span class="sk-line" style="width:86%"></span><span class="sk-line" style="width:62%"></span>' +
+        '<span class="sk-line" style="width:74%"></span></div>';
+    }
+    return (opts.hero === false ? '' : '<div class="sk-hero skel" aria-hidden="true"></div>') + '<div class="sk-list">' + rows + '</div>';
+  }
+
+  /** 하단 탭 배지에 올릴 확인 필요 건수 — 원화 미확정(모든 여행)은 더보기 탭에 표시 */
+  function tabBadgeCounts() {
+    let unconfirmed = 0;
+    try {
+      if (window.Store && Store.state && Store.state.loaded) unconfirmed = Store.globalStats().unconfirmedCount;
+    } catch (e) { unconfirmed = 0; }
+    return { more: unconfirmed };
+  }
+
+  function syncTabBadges(pill) {
+    if (!pill) return;
+    const counts = tabBadgeCounts();
+    tabLinks(pill).forEach((a, i) => {
+      const key = TAB_KEYS[i];
+      const n = counts[key] || 0;
+      let b = a.querySelector('.tab-badge');
+      if (n > 0) {
+        if (!b) {
+          b = document.createElement('span');
+          b.className = 'tab-badge';
+          a.appendChild(b);
+        }
+        b.textContent = n > 99 ? '99+' : String(n);
+        b.setAttribute('aria-hidden', 'true');
+        const lab = (a.querySelector('span:not(.tab-badge)') || {}).textContent || '';
+        a.setAttribute('aria-label', lab.trim() + ' · 확인할 원화 미확정 ' + n + '건');
+      } else {
+        if (b) b.remove();
+        a.removeAttribute('aria-label');
+      }
+    });
   }
 
   /* ---------------- 내비게이션 ---------------- */
@@ -488,11 +724,14 @@
 
   function tabbarHtml(active) {
     const model = tabModel();
+    const counts = tabBadgeCounts();
     return '<div class="tab-dock">' +
       '<div class="tab-pill">' +
       '<div class="tab-indicator" aria-hidden="true"></div>' +
       model.items.map((it) => '<a class="tab' + (active === it.key ? ' active' : '') + '" href="' + it.href + '" draggable="false"' +
-        (active === it.key ? ' aria-current="page"' : '') + '>' + icon(it.icon) + '<span>' + it.label + '</span></a>').join('') +
+        (active === it.key ? ' aria-current="page"' : '') + '>' + icon(it.icon) + '<span>' + it.label + '</span>' +
+        ((counts[it.key] || 0) > 0 ? '<span class="tab-badge" aria-hidden="true">' + (counts[it.key] > 99 ? '99+' : counts[it.key]) + '</span>' : '') +
+        '</a>').join('') +
       '</div>' +
       '<a class="tab add" href="' + model.addHref + '" aria-label="지출 추가" draggable="false">' + icon('plus') + '</a>' +
       '</div>';
@@ -790,6 +1029,8 @@
       const add = dock.querySelector('a.tab.add');
       if (add && add.getAttribute('href') !== model.addHref) add.setAttribute('href', model.addHref);
     }
+    // v1.10.3 — 확인이 필요한 건수(원화 미확정)를 더보기 탭 배지로 알린다.
+    syncTabBadges(tabEl.querySelector('.tab-pill'));
     tabEl.dataset.active = res.tab || '';
     resetCompact();                      // v1.9.4 화면 이동 시에는 항상 풀사이즈로 복원
     placeIndicator(res.tab, wasHidden);
@@ -1029,6 +1270,9 @@
 
   async function render() {
     if (!Store.state.loaded) return;
+    // v1.10.3 — 여러 건을 한 번에 저장하는 동안(원화 일괄 확정·동기화) 화면이 중간에
+    // 다시 그려져 작업 표시가 사라지지 않게 잠시 그리기를 미룬다.
+    if (holdDepth > 0) { holdPending = true; return; }
     applyTheme();
     const path = pathNow();
     const found = matchRoute(path);
@@ -1087,6 +1331,8 @@
         toast('화면 준비 중 오류: ' + e.message, 'err');
       }
     }
+    // v1.10.3 — 화면의 대표 금액을 0에서 목표 값까지 부드럽게 올린다.
+    try { countUps(view.querySelector('.view-inner')); } catch (e) { /* 카운트업 실패가 화면을 막지 않는다 */ }
 
     // 3) 스크롤 위치 — 돌아오는 화면은 기억한 자리, 새 화면은 맨 위.
     let target = 0;
@@ -1107,6 +1353,15 @@
 
   function rerender() { return render(); }
 
+  /* v1.10.3 — 여러 건 저장·동기화 중 재렌더 잠금. holdRender(false)에서 밀린 렌더를 한 번 한다. */
+  let holdDepth = 0;
+  let holdPending = false;
+  function holdRender(on) {
+    if (on) { holdDepth++; return; }
+    holdDepth = Math.max(0, holdDepth - 1);
+    if (holdDepth === 0 && holdPending) { holdPending = false; render(); }
+  }
+
   const UI = {
     icon, catIcon, catGlyph, route, go, toast, overlay, closeOverlay, confirm: confirmDialog, alert: alertDialog,
     lightbox: openLightbox, closeLightbox,
@@ -1116,6 +1371,7 @@
     scrollPos, setScroll, rememberScroll, savedScroll, previousPath,
     setCompact, resetCompact, compactOn: () => compactSt.on,
     applyTheme, setTheme, themePref, resolvedTheme, isDark, palette, donut,
+    countUp, countUps, shake, invalid, busy, doneFlash, segmented, badge, skeleton, reducedMotion, holdRender,
     get view() { return currentView; }
   };
 
